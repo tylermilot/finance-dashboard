@@ -48,3 +48,22 @@ def test_names_rename_accounts_after_merging():
     settings = AccountSettings(merge={"old": "new"}, names={"new": "Travel Card"})
     merged = account_settings.apply(DATA, settings)
     assert [(a.id, a.name) for a in merged.accounts] == [("new", "Travel Card")]
+
+
+def test_manual_accounts_add_hand_entered_balances():
+    manual = {
+        "id": "manual-401k", "name": "401(k)", "institution": "Sample", "type": "retirement",
+        "balances": [{"date": "2030-01-31", "balance": 1000.0}],
+    }
+    merged = account_settings.apply(DATA, AccountSettings.model_validate({"manual": [manual]}))
+    assert [a.id for a in merged.accounts] == ["old", "new", "manual-401k"]
+    assert merged.accounts[-1].type is AccountType.RETIREMENT
+    assert [(b.date, b.balance) for b in merged.balances if b.account_id == "manual-401k"] == [(date(2030, 1, 31), 1000.0)]
+
+
+def test_manual_balance_does_not_override_a_parsed_statement():
+    manual = {"id": "new", "name": "new", "institution": "Bank", "type": "credit_card",
+              "balances": [{"date": "2030-02-01", "balance": 999.0}, {"date": "2030-03-01", "balance": 5.0}]}
+    merged = account_settings.apply(DATA, AccountSettings.model_validate({"manual": [manual]}))
+    assert [a.id for a in merged.accounts] == ["old", "new"]
+    assert [(b.date.month, b.balance) for b in merged.balances if b.account_id == "new"] == [(2, 0.0), (3, 5.0)]
