@@ -38,7 +38,7 @@ def test_mock_endpoint_returns_groups():
     assert {g["type"] for g in body["groups"]} >= {"checking", "credit_card"}
 
 
-def test_real_endpoint_is_empty_until_parsers_exist():
+def test_real_endpoint_is_empty_before_ingest():
     body = client.get("/api/net-worth", params={"source": "real"}).json()
     assert body["net_worth"] == 0
     assert body["groups"] == []

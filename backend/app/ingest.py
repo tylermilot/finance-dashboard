@@ -1,0 +1,83 @@
+"""Parse every statement under FINANCES_DIR and save the result to the local store.
+
+    python -m app.ingest --finances-dir "C:/path/to/Finances"
+"""
+
+import argparse
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+
+from app import store
+from app.config import load_settings
+from app.models import Account, FinanceData
+from app.parsing.base import StatementParser, StatementParseError
+from app.parsing.registry import PARSERS
+
+
+@dataclass
+class ParserReport:
+    parser: str
+    files: int = 0
+    failures: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def _statement_files(parser: StatementParser, finances_dir: Path) -> list[Path]:
+    folder = finances_dir / parser.folder
+    files = {p for pattern in parser.patterns for p in folder.rglob(pattern)}
+    return sorted(files)
+
+
+def ingest(finances_dir: Path, parsers: list[StatementParser] = PARSERS) -> tuple[FinanceData, list[ParserReport]]:
+    accounts: dict[str, tuple[date | None, Account]] = {}
+    merged = FinanceData()
+    reports = []
+
+    for parser in parsers:
+        report = ParserReport(parser.name)
+        reports.append(report)
+        for path in _statement_files(parser, finances_dir):
+            report.files += 1
+            rel = path.relative_to(finances_dir)
+            try:
+                result = parser.parse(path)
+            except (StatementParseError, ValueError) as exc:
+                report.failures.append(f"{rel}: {exc}")
+                continue
+            report.warnings.extend(f"{rel}: {w}" for w in result.warnings)
+            latest = max((b.date for b in result.data.balances), default=None)
+            for account in result.data.accounts:
+                # Banks rename account products over time; keep the newest name.
+                seen = accounts.get(account.id)
+                if seen is None or (latest is not None and (seen[0] is None or latest > seen[0])):
+                    accounts[account.id] = (latest, account)
+            merged.balances.extend(result.data.balances)
+            merged.transactions.extend(result.data.transactions)
+
+    merged.accounts = [account for _, account in accounts.values()]
+    merged.balances.sort(key=lambda b: (b.account_id, b.date))
+    merged.transactions.sort(key=lambda t: (t.date, t.account_id))
+    return merged, reports
+
+
+def main() -> None:
+    settings = load_settings()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--finances-dir", type=Path, default=settings.finances_dir)
+    args = ap.parse_args()
+    if args.finances_dir is None:
+        ap.error("pass --finances-dir or set FINANCES_DIR")
+
+    data, reports = ingest(args.finances_dir)
+    path = store.save(data, settings.data_dir)
+
+    for r in reports:
+        print(f"{r.parser}: {r.files} files, {len(r.failures)} failed, {len(r.warnings)} warnings")
+        for line in r.failures + r.warnings:
+            print(f"  - {line}")
+    print(f"{len(data.accounts)} accounts, {len(data.transactions)} transactions -> {path}")
+
+
+if __name__ == "__main__":
+    main()

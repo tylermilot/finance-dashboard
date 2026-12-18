@@ -1,0 +1,44 @@
+import hashlib
+from dataclasses import dataclass, field
+from datetime import date
+from pathlib import Path
+from typing import Protocol
+
+from app.models import FinanceData
+
+
+class StatementParseError(ValueError):
+    """The file does not look like the statement this parser expects."""
+
+
+@dataclass
+class ParseResult:
+    data: FinanceData
+    warnings: list[str] = field(default_factory=list)
+
+
+class StatementParser(Protocol):
+    """One parser per institution / statement format.
+
+    folder: path under FINANCES_DIR that holds this parser's statements.
+    """
+
+    name: str
+    folder: str
+    patterns: tuple[str, ...]
+
+    def parse(self, path: Path) -> ParseResult: ...
+
+
+def transaction_id(account_id: str, day: date, description: str, amount: float, seq: int) -> str:
+    """Stable id so re-running ingest gives the same ids (needed to keep manual categories)."""
+    raw = f"{account_id}|{day.isoformat()}|{description}|{amount:.2f}|{seq}"
+    return hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+
+def parse_money(token: str) -> float:
+    """'1,234.56' -> 1234.56; trailing or leading '-' means negative."""
+    token = token.strip()
+    negative = token.endswith("-") or token.startswith("-")
+    value = float(token.strip("-").replace(",", ""))
+    return -value if negative else value

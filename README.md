@@ -27,6 +27,16 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
+## Load your real data
+Parse every supported statement into `data/finances.json` (gitignored):
+```powershell
+cd backend
+.venv\Scripts\python -m app.ingest --finances-dir "C:\path\to\Finances"
+```
+Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
+
+Supported so far: Navy Federal checking and savings.
+
 ## Frontend
 Start the backend first, then:
 ```powershell
@@ -39,6 +49,7 @@ Open http://localhost:5173. Vite forwards `/api` calls to the backend on port 80
 ## Layout
 - `backend/app/models.py`: accounts, balances (shared types)
 - `backend/app/sources/`: `mock.py` (fake data), `real.py` (parsed statements)
+- `backend/app/parsing/`: one parser per institution, listed in `registry.py`
 - `backend/app/services/`: one module per calculation (net worth, ...)
 - `backend/app/api/`: one router per dashboard panel
 - `frontend/src/panels/`: one component per dashboard panel, listed in `App.tsx`

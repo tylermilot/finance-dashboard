@@ -1,0 +1,46 @@
+from datetime import date
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app import store
+from app.ingest import ingest
+from app.main import app
+from app.models import Account, AccountType, BalanceSnapshot, FinanceData
+from app.parsing.base import ParseResult
+
+
+class FakeParser:
+    """Treats each .txt file as one statement: 'YYYY-MM-DD,name,balance'."""
+
+    name = "fake"
+    folder = "Bank"
+    patterns = ("*.txt",)
+
+    def parse(self, path: Path) -> ParseResult:
+        day, name, balance = path.read_text().split(",")
+        account = Account(id="fake-1", name=name, institution="Fake", type=AccountType.CHECKING)
+        snap = BalanceSnapshot(account_id="fake-1", date=date.fromisoformat(day), balance=float(balance))
+        return ParseResult(FinanceData(accounts=[account], balances=[snap]))
+
+
+def test_ingest_keeps_newest_account_name(tmp_path):
+    bank = tmp_path / "Bank" / "2026"
+    bank.mkdir(parents=True)
+    (bank / "b.txt").write_text("2026-02-01,New Name,20")
+    (bank / "a.txt").write_text("2026-01-01,Old Name,10")
+
+    data, reports = ingest(tmp_path, parsers=[FakeParser()])
+
+    assert [a.name for a in data.accounts] == ["New Name"]
+    assert [b.balance for b in data.balances] == [10.0, 20.0]
+    assert reports[0].files == 2 and reports[0].failures == []
+
+
+def test_real_source_serves_stored_data(isolated_data_dir):
+    account = Account(id="x", name="Checking", institution="Bank", type=AccountType.CHECKING)
+    snap = BalanceSnapshot(account_id="x", date=date(2026, 1, 1), balance=42.0)
+    store.save(FinanceData(accounts=[account], balances=[snap]), isolated_data_dir)
+
+    body = TestClient(app).get("/api/net-worth", params={"source": "real"}).json()
+    assert body["net_worth"] == 42.0
