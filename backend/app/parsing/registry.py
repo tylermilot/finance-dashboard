@@ -3,6 +3,7 @@ from app.parsing.capital_one import CapitalOneParser
 from app.parsing.chase import ChaseParser
 from app.parsing.marcus import MarcusParser
 from app.parsing.navy_federal import NavyFederalParser
+from app.parsing.wells_fargo import WellsFargoParser
 
 # New institution: write a parser module and add it here.
 PARSERS: list[StatementParser] = [
@@ -10,4 +11,5 @@ PARSERS: list[StatementParser] = [
     MarcusParser(),
     ChaseParser(),
     CapitalOneParser(),
+    WellsFargoParser(),
 ]
