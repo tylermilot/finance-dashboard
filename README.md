@@ -35,7 +35,15 @@ cd backend
 ```
 Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards.
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards, Wells Fargo credit cards.
+
+### Local account settings
+Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
+If a card is replaced or converted and gets a new number, tell ingest it is the same account:
+```json
+{ "merge": { "bank-cc-1111": "bank-cc-2222" } }
+```
+The old card's balances and transactions move to the new id, so net worth doesn't keep its last balance.
 
 ## Frontend
 Start the backend first, then:

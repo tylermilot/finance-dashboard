@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from app import store
+from app import account_settings, store
 from app.config import load_settings
 from app.models import Account, FinanceData
 from app.parsing.base import StatementParser, StatementParseError
@@ -79,6 +79,7 @@ def main() -> None:
         ap.error("pass --finances-dir or set FINANCES_DIR")
 
     data, reports = ingest(args.finances_dir)
+    data = account_settings.apply(data, account_settings.load(settings.data_dir))
     path = store.save(data, settings.data_dir)
 
     for r in reports:
