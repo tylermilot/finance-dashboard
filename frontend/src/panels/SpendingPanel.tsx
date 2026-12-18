@@ -84,8 +84,8 @@ export function SpendingPanel() {
                 ) : (
                   <SpendingTable categories={data.categories} total={data.total} colorOrder={data.color_order} />
                 )}
-                <h3 className="subhead">Where it went</h3>
-                <SankeyChart slices={slices} total={data.total} />
+                <h3 className="subhead">From pay to spending</h3>
+                <SankeyChart flow={data.flow} colorOrder={data.color_order} />
               </>
             )}
           </>

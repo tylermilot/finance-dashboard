@@ -17,11 +17,11 @@ SOURCE = RealDataSource(FinanceData(transactions=[
     txn(2, date(2030, 1, 9), -40.0, "Take Home > Food > Eating out"),
     txn(3, date(2030, 2, 1), -1000.0, "Take Home > Home > Rent"),
     txn(4, date(2030, 2, 3), 10.0, "Take Home > Food > Groceries"),     # refund
-    txn(5, date(2030, 2, 4), -30.0, "Take Home > Golf"),
+    txn(5, date(2030, 2, 4), -30.0, "Take Home > Savings"),
     txn(6, date(2030, 2, 4), -500.0, "Transfer"),                       # not spending
     txn(7, date(2030, 2, 6), 2000.0, "Income"),
     txn(8, date(2030, 2, 7), -25.0, None),
-    txn(9, date(2031, 3, 1), 50.0, "Take Home > Golf"),                 # only a refund that month
+    txn(9, date(2031, 3, 1), 50.0, "Take Home > Savings"),                 # only a refund that month
 ]))
 
 
@@ -37,7 +37,7 @@ def test_all_time_totals_by_category_and_subcategory():
 def test_month_filter_and_refund_only_category_is_dropped():
     feb = compute_spending(SOURCE, 2030, 2)
     assert [(c.name, c.amount, [a.name for a in c.subcategories]) for c in feb.categories] == [
-        ("Home", 1000.0, ["Rent"]), ("Golf", 30.0, []),
+        ("Home", 1000.0, ["Rent"]), ("Savings", 30.0, []),
     ]
     assert compute_spending(SOURCE, 2031, 3).categories == []
 

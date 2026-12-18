@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from app.models import Account, BalanceSnapshot, Transaction
+from app.models import Account, BalanceSnapshot, Paycheck, Transaction
 
 
 class DataSource(Protocol):
@@ -15,3 +15,5 @@ class DataSource(Protocol):
     def balances(self) -> list[BalanceSnapshot]: ...
 
     def transactions(self) -> list[Transaction]: ...
+
+    def paychecks(self) -> list[Paycheck]: ...

@@ -5,7 +5,8 @@ from collections import defaultdict
 from pydantic import BaseModel
 
 from app.categorize import taxonomy
-from app.models import Transaction
+from app.models import Paycheck, Transaction
+from app.services.cashflow import Flow, build_flow
 from app.sources import DataSource
 
 TAKE_HOME = "Take Home"
@@ -40,6 +41,8 @@ class Spending(BaseModel):
     uncategorized: float
     categories: list[CategorySpend]
     color_order: list[str]
+    # Pay -> deductions and take home -> spending, for the Sankey chart.
+    flow: Flow
 
 
 def _take_home_path(t: Transaction) -> list[str] | None:
@@ -82,8 +85,12 @@ def compute_spending(source: DataSource, year: int | None = None, month: int | N
     def in_period(t: Transaction) -> bool:
         return (year is None or t.date.year == year) and (month is None or t.date.month == month)
 
+    def paid_in_period(p: Paycheck) -> bool:
+        return (year is None or p.pay_date.year == year) and (month is None or p.pay_date.month == month)
+
     selected = [t for t in transactions if in_period(t)]
     categories = _totals(selected)
+    color_order = [c.name for c in _totals(transactions)[:COLOR_SLOTS]]
     uncategorized = -sum(t.amount for t in selected if t.category is None and t.amount < 0)
     return Spending(
         period=Period(year=year, month=month if year is not None else None),
@@ -92,5 +99,6 @@ def compute_spending(source: DataSource, year: int | None = None, month: int | N
         total=round(sum(c.amount for c in categories), 2),
         uncategorized=round(uncategorized, 2),
         categories=categories,
-        color_order=[c.name for c in _totals(transactions)[:COLOR_SLOTS]],
+        color_order=color_order,
+        flow=build_flow(categories, [p for p in source.paychecks() if paid_in_period(p)], color_order),
     )

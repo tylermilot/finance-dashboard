@@ -52,4 +52,28 @@ export interface Spending {
   uncategorized: number
   categories: CategorySpend[]
   color_order: string[]
+  flow: Flow
+}
+
+// Mirrors backend/app/services/cashflow.py
+
+export interface FlowNode {
+  id: string
+  name: string
+  column: number
+  amount: number
+  /** A spending category's name, "Other", or income | other_money | deduction | take_home | unspent. */
+  color: string
+  label: string
+}
+
+export interface FlowLink {
+  source: string
+  target: string
+  amount: number
+}
+
+export interface Flow {
+  nodes: FlowNode[]
+  links: FlowLink[]
 }

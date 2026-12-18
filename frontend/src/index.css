@@ -95,6 +95,9 @@ h1, h2 { margin: 0; }
   --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
   --viz-other: #a3a3a3;
   --viz-source: #8c95a3;
+  --viz-deduction: #b07a5a;
+  --viz-other-money: #c9b48a;
+  --viz-unspent: #cfd5dd;
   --viz-link-opacity: 0.32;
 }
 @media (prefers-color-scheme: dark) {
@@ -103,6 +106,9 @@ h1, h2 { margin: 0; }
     --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
     --viz-other: #6f7782;
     --viz-source: #5d6672;
+    --viz-deduction: #9a6a4e;
+    --viz-other-money: #8a7a58;
+    --viz-unspent: #3a424d;
     --viz-link-opacity: 0.38;
   }
 }
