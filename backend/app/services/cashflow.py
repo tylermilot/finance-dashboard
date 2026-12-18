@@ -1,11 +1,12 @@
 """Where the money went: pay -> taxes, retirement, health insurance, take home -> spending.
 
 A node-and-link graph for a Sankey chart, in columns left to right:
-  0  Income (gross pay from paystubs, and estimates from data/income.json) and,
+  0  Income (gross pay from paystubs, and estimates from data/income.json);
      when spending beat take-home pay, Other income above it (savings, refunds,
-     money from friends)
-  1  Take Home, Retirement, Taxes, Medicare, Social Security, Health Insurance
-     (and any other deductions): gross pay against what reaches take-home
+     money from friends); and Employer match below it (employer 401(k) money)
+  1  Take Home, Taxes, Medicare, Social Security, Health Insurance, other
+     deductions, then Retirement (your contributions plus the employer's) last,
+     next to the Employer match it receives
   2  Spending categories, Unspent, and the income taxes (Federal, State)
   3  Spending subcategories (and the categories folded into Other)
 """
@@ -19,7 +20,8 @@ from app.models import Paycheck, PayItemKind
 
 TAKE_HOME = "Take Home"
 OTHER = "Other"
-_DEDUCTION_ORDER = ["Retirement", "Taxes", "Medicare", "Social Security", "Health Insurance"]
+RETIREMENT = "Retirement"
+_DEDUCTION_ORDER = ["Taxes", "Medicare", "Social Security", "Health Insurance"]
 _TAX_ORDER = ["Federal", "State"]
 # Payroll taxes shown as their own bands rather than under Taxes.
 _OWN_BAND = {"Taxes > Social Security": "Social Security", "Taxes > Medicare": "Medicare"}
@@ -85,8 +87,9 @@ def _deductions(paychecks: list[Paycheck]) -> tuple[dict[str, dict[str, float]],
     return tree, other, payroll_spend
 
 
-def build_flow(categories, paychecks: list[Paycheck], color_order: list[str]) -> Flow:
-    """categories: this period's CategorySpend list, largest first."""
+def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], employer_match: float = 0.0) -> Flow:
+    """categories: this period's CategorySpend list, largest first.
+    employer_match: what the employer paid into retirement plans in the period."""
     b = _Builder()
     net = sum(p.net for p in paychecks)
     deductions, other_deductions, payroll_spend = _deductions(paychecks)
@@ -112,12 +115,16 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str]) ->
         if estimated > 0.005:
             label = f"Income (gross pay; {formatted(estimated)} estimated from salary)"
         b.node("income", "Income", 0, gross, "income", label)
+    if employer_match > 0.005:
+        b.node("employer_match", "Employer match", 0, employer_match, "income",
+               "Employer match: what your employer paid into your 401(k)")
 
     # Column 1: Take Home, then what came out of the paycheck before it
     b.node(TAKE_HOME, TAKE_HOME, 1, take_home_in + other_money, "take_home", "Take Home (net pay)")
     b.link("other_money", TAKE_HOME, other_money)
     b.link("income", TAKE_HOME, take_home_in)
-    tops = sorted(deductions, key=lambda t: (_DEDUCTION_ORDER.index(t) if t in _DEDUCTION_ORDER else 99, t))
+    tops = sorted((t for t in deductions if t != RETIREMENT),
+                  key=lambda t: (_DEDUCTION_ORDER.index(t) if t in _DEDUCTION_ORDER else 99, t))
     for top in tops:
         total = sum(deductions[top].values())
         b.node(top, top, 1, total, "deduction")
@@ -125,6 +132,14 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str]) ->
     if other_deductions > 0.005:
         b.node("other_deductions", "Other deductions", 1, other_deductions, "deduction")
         b.link("income", "other_deductions", other_deductions)
+    yours = sum(deductions.get(RETIREMENT, {}).values())
+    if yours + employer_match > 0.005:
+        label = RETIREMENT
+        if employer_match > 0.005:
+            label = f"Retirement: {formatted(yours)} from your pay + {formatted(employer_match)} employer match"
+        b.node(RETIREMENT, RETIREMENT, 1, yours + employer_match, "deduction", label)
+        b.link("income", RETIREMENT, yours)
+        b.link("employer_match", RETIREMENT, employer_match)
 
     # Column 2: spending categories, then what each deduction splits into
     ranked = sorted(((n, a) for n, a in spend.items() if a > 0.005), key=lambda na: -na[1])

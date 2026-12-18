@@ -92,6 +92,23 @@ class Paycheck(BaseModel):
     estimated: bool = False
 
 
+class ContributionBy(StrEnum):
+    YOU = "you"
+    EMPLOYER = "employer"
+
+
+class RetirementContribution(BaseModel):
+    """Money paid into a workplace retirement plan on one day, from one source."""
+
+    id: str
+    account_id: str
+    date: date
+    by: ContributionBy
+    # The plan's name for the money type, e.g. "ROTH BASIC" or "EMPLOYER MATCH".
+    source: str
+    amount: float
+
+
 class FinanceData(BaseModel):
     """Everything parsed from statements; what the local store saves."""
 
@@ -99,3 +116,4 @@ class FinanceData(BaseModel):
     balances: list[BalanceSnapshot] = []
     transactions: list[Transaction] = []
     paychecks: list[Paycheck] = []
+    retirement_contributions: list[RetirementContribution] = []

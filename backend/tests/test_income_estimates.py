@@ -1,7 +1,7 @@
 from datetime import date
 
 from app.income_estimates import IncomeSettings, Salary, apply
-from app.models import FinanceData, Paycheck, PayItem, PayItemKind, Transaction
+from app.models import ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind, RetirementContribution, Transaction
 
 
 def stub(day: date) -> Paycheck:
@@ -51,3 +51,15 @@ def test_rerunning_replaces_earlier_estimates_and_stops_at_today():
     twice = apply(once, settings, today=date(2030, 2, 20))
     assert [p.id for p in once.paychecks] == [p.id for p in twice.paychecks]
     assert max(p.pay_date for p in twice.paychecks if p.estimated) == date(2030, 2, 15)
+
+
+def test_actual_retirement_contributions_replace_the_estimated_share():
+    contributions = [RetirementContribution(id="c1", account_id="plan", date=date(2030, 1, 13), by=ContributionBy.YOU,
+                                            source="ROTH", amount=120.0)]
+    data = DATA.model_copy(update={"retirement_contributions": contributions})
+    settings = IncomeSettings(salaries=[Salary(start=date(2030, 1, 1), end=date(2030, 1, 31), annual_gross=24_000)])
+    jan15, jan31 = [p for p in apply(data, settings, today=date(2031, 1, 1)).paychecks if p.estimated]
+    items = {i.category: i.amount for i in jan15.items}
+    assert items["Retirement"] == 120.0 and items["Taxes > Federal"] == 130.0  # 250 deducted, 120 of it retirement
+    assert "Retirement" not in {i.category for i in jan31.items}  # nothing contributed that half-month
+    assert {i.category: i.amount for i in jan31.items}["Taxes > Federal"] == 250.0

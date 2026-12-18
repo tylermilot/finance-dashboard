@@ -5,7 +5,7 @@ from collections import defaultdict
 from pydantic import BaseModel
 
 from app.categorize import taxonomy
-from app.models import Paycheck, Transaction
+from app.models import ContributionBy, Paycheck, Transaction
 from app.services.cashflow import Flow, build_flow
 from app.sources import DataSource
 
@@ -113,5 +113,13 @@ def compute_spending(source: DataSource, year: int | None = None, month: int | N
         uncategorized=round(uncategorized, 2),
         categories=categories,
         color_order=color_order,
-        flow=build_flow(categories, [p for p in source.paychecks() if paid_in_period(p)], color_order),
+        flow=build_flow(
+            categories,
+            [p for p in source.paychecks() if paid_in_period(p)],
+            color_order,
+            employer_match=sum(
+                c.amount for c in source.retirement_contributions()
+                if c.by is ContributionBy.EMPLOYER and in_period(c)
+            ),
+        ),
     )

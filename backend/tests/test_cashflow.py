@@ -48,7 +48,9 @@ def test_pay_splits_into_taxes_and_take_home_with_unspent_left_over():
     assert nodes["income"].amount == 1477.0
     assert nodes["Taxes"].amount == 300.0 and nodes["Taxes > Federal"].column == 2
     assert nodes["Social Security"].amount == 62.0 and nodes["Medicare"].column == 1
-    assert [n.name for n in flow.nodes if n.column == 1][:4] == ["Take Home", "Retirement", "Taxes", "Medicare"]
+    assert [n.name for n in flow.nodes if n.column == 1] == [
+        "Take Home", "Taxes", "Medicare", "Social Security", "Other deductions", "Retirement",
+    ]
     assert nodes["Retirement"].amount == 60.0 and nodes["other_deductions"].amount == 10.0
     assert nodes["Take Home"].amount == 1030.0          # net pay plus the stock plan paid from payroll
     assert nodes["th:Savings"].amount == 50.0           # 20 from the bank plus 30 from payroll
@@ -63,3 +65,13 @@ def test_spending_beyond_take_home_comes_from_other_money():
     nodes = {n.id: n for n in flow.nodes}
     assert "income" not in nodes and "unspent" not in nodes
     assert nodes["other_money"].amount == 570.0 == nodes["Take Home"].amount
+
+
+def test_employer_match_flows_into_retirement_alongside_your_contributions():
+    flow = build_flow(CATS, [paycheck(1000.0)], color_order=["Food"], employer_match=500.0)
+    balanced(flow)
+    nodes = {n.id: n for n in flow.nodes}
+    assert nodes["employer_match"].column == 0 and nodes["employer_match"].amount == 500.0
+    assert nodes["Retirement"].amount == 560.0  # 60 from pay + 500 match
+    assert nodes["income"].amount == 1477.0      # the match is not counted as pay
+    assert [n.id for n in flow.nodes if n.column == 0][-1] == "employer_match"

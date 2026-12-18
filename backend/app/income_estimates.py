@@ -18,7 +18,10 @@ what the salary would leave (a deposit split across accounts), take-home pay
 is gross pay times your real paystubs' take-home share.
 
 Deductions (gross minus take-home) are split into taxes, retirement and the
-rest in the same shares as your real paystubs. Estimated paychecks are marked
+rest in the same shares as your real paystubs. When the data has your own
+workplace retirement contributions (e.g. a NetBenefits history), Retirement is
+what you actually contributed in that half-month instead, and the rest of the
+deductions split the remainder. Estimated paychecks are marked
 estimated=True and rebuilt every time this runs.
 """
 
@@ -31,10 +34,11 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from app.models import FinanceData, Paycheck, PayItem, PayItemKind
+from app.models import ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind
 
 FILENAME = "income.json"
 _SKIP = (PayItemKind.EARNING, PayItemKind.TAXABLE_BENEFIT)
+RETIREMENT = "Retirement"
 
 
 class Salary(BaseModel):
@@ -95,6 +99,22 @@ def _deposits(data: FinanceData, pattern: str) -> dict[tuple[int, int, int], flo
     return out
 
 
+def _deduction_items(gross: float, net: float, shares, contributed: float | None) -> list[PayItem]:
+    """Deductions that take gross to net. contributed: actual retirement contributions, if known."""
+    total = gross - net
+    if contributed is not None:
+        retirement = min(contributed, max(total, 0.0))
+        others = [(k, c, sh) for k, c, sh in shares if c != RETIREMENT]
+        kind = next((k for k, c, _ in shares if c == RETIREMENT), PayItemKind.PRE_TAX)
+        parts = [(kind, RETIREMENT, retirement)] if retirement > 0.005 else []
+        weight = sum(sh for _, _, sh in others)
+        parts += [(k, c, (total - retirement) * sh / weight) for k, c, sh in others] if weight else []
+    else:
+        weight = sum(sh for _, _, sh in shares)
+        parts = [(k, c, total * sh / weight) for k, c, sh in shares] if weight else []
+    return [PayItem(kind=k, label=f"Estimated {c or 'deduction'}", amount=round(a, 2), category=c) for k, c, a in parts]
+
+
 def apply(data: FinanceData, settings: IncomeSettings, today: date | None = None) -> FinanceData:
     """Replace any earlier estimates with fresh ones. Run after categorizing (shares use paystub categories)."""
     today = today or date.today()
@@ -102,6 +122,10 @@ def apply(data: FinanceData, settings: IncomeSettings, today: date | None = None
     covered = {_half(p.pay_date) for p in real}
     shares = _shares(real)
     deducted = sum(share for _, _, share in shares)
+    yours: dict[tuple[int, int, int], float] = defaultdict(float)
+    for c in data.retirement_contributions:
+        if c.by is ContributionBy.YOU:
+            yours[_half(c.date)] += c.amount
     estimates = []
     for s in settings.salaries:
         deposits = _deposits(data, s.deposits) if s.deposits else {}
@@ -115,12 +139,8 @@ def apply(data: FinanceData, settings: IncomeSettings, today: date | None = None
                 net = deposit
                 gross = max(gross, net / (1 - deducted)) if deducted < 1 else max(gross, net)
             gross, net = round(gross, 2), round(net, 2)
-            scale = (gross - net) / (gross * deducted) if deducted else 0.0  # deductions fill the gap exactly
             items = [PayItem(kind=PayItemKind.EARNING, label="Estimated salary", amount=gross, category="Income")]
-            items += [
-                PayItem(kind=kind, label=f"Estimated {category or 'deduction'}", amount=round(gross * share * scale, 2), category=category)
-                for kind, category, share in shares
-            ]
+            items += _deduction_items(gross, net, shares, yours.get(_half(d), 0.0) if yours else None)
             first = date(d.year, d.month, 1 if d.day <= 15 else 16)
             estimates.append(Paycheck(id=f"estimate-{d.isoformat()}", pay_date=d, period_start=first, period_end=d,
                                       gross=gross, net=net, items=items, estimated=True))

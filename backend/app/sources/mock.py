@@ -2,7 +2,10 @@
 
 from datetime import date
 
-from app.models import Account, AccountType, BalanceSnapshot, Paycheck, PayItem, PayItemKind, Transaction
+from app.models import (
+    Account, AccountType, BalanceSnapshot, ContributionBy, Paycheck, PayItem, PayItemKind, RetirementContribution,
+    Transaction,
+)
 
 _AS_OF = date(2026, 11, 30)
 
@@ -124,3 +127,11 @@ class MockDataSource:
 
     def paychecks(self) -> list[Paycheck]:
         return _paychecks()
+
+    def retirement_contributions(self) -> list[RetirementContribution]:
+        # A made-up yearly employer match, paid each February.
+        return [
+            RetirementContribution(id=f"mock-match-{y}", account_id="mock-401k", date=date(y, 2, 14),
+                                   by=ContributionBy.EMPLOYER, source="EMPLOYER MATCH", amount=amount)
+            for y, amount in ((2025, 3_480.00), (2026, 3_620.00))
+        ]

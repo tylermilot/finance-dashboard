@@ -54,6 +54,12 @@ For months with no paystub, type your yearly salary into `data/income.json` (git
 and the rest like your real paystubs. If your paycheck deposits are in a statement, name them with
 `deposits` and their amounts are used as take-home pay. Rebuild with `python -m app.categorize`.
 
+### Workplace retirement plan
+Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
+`netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:
+the employer match shows on the Sankey flowing into Retirement, and estimated paychecks use your real
+contributions.
+
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
 If a card is replaced or converted and gets a new number, tell ingest it is the same account (`merge`). To change the name the dashboard shows for an account, use `names`. To read a parser's statements from your own folders, use `folders` (paths relative to the Finances folder):

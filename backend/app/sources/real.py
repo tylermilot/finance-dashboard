@@ -2,7 +2,7 @@
 
 from app import store
 from app.config import load_settings
-from app.models import Account, BalanceSnapshot, FinanceData, Paycheck, Transaction
+from app.models import Account, BalanceSnapshot, FinanceData, Paycheck, RetirementContribution, Transaction
 
 
 class RealDataSource:
@@ -20,3 +20,6 @@ class RealDataSource:
 
     def paychecks(self) -> list[Paycheck]:
         return self._data.paychecks
+
+    def retirement_contributions(self) -> list[RetirementContribution]:
+        return self._data.retirement_contributions
