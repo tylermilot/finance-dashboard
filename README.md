@@ -2,7 +2,8 @@
 One place to look at my net worth and spending habits.
 
 Runs locally only. A Python (FastAPI) backend serves the data. A React
-frontend (coming in the next PR) shows it in the browser.
+(Vite + TypeScript) frontend shows it in the browser. A switch at the top
+flips every panel between made-up mock data and real data.
 
 ## Data privacy
 Real statements stay outside this repo. Point the backend at them with the
@@ -26,8 +27,20 @@ cd backend
 .venv\Scripts\python -m pytest
 ```
 
+## Frontend
+Start the backend first, then:
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Open http://localhost:5173. Vite forwards `/api` calls to the backend on port 8000.
+
 ## Layout
 - `backend/app/models.py`: accounts, balances (shared types)
 - `backend/app/sources/`: `mock.py` (fake data), `real.py` (parsed statements)
 - `backend/app/services/`: one module per calculation (net worth, ...)
 - `backend/app/api/`: one router per dashboard panel
+- `frontend/src/panels/`: one component per dashboard panel, listed in `App.tsx`
+- `frontend/src/components/Panel.tsx`: shared panel frame (title, loading, errors)
+- `frontend/src/api/useApi.ts`: fetches a path for the selected data source
