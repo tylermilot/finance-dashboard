@@ -35,13 +35,16 @@ cd backend
 ```
 Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards.
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance).
 
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
-If a card is replaced or converted and gets a new number, tell ingest it is the same account:
+If a card is replaced or converted and gets a new number, tell ingest it is the same account (`merge`). To change the name the dashboard shows for an account, use `names`:
 ```json
-{ "merge": { "bank-cc-1111": "bank-cc-2222" } }
+{
+  "merge": { "bank-cc-1111": "bank-cc-2222" },
+  "names": { "bank-cc-2222": "My Travel Card" }
+}
 ```
 The old card's balances and transactions move to the new id, so net worth doesn't keep its last balance.
 

@@ -4,12 +4,16 @@ Real account ids never belong in code, so anything specific to the user's
 accounts lives here. Example:
 
     {
-      "merge": {"bank-cc-1111": "bank-cc-2222"}
+      "merge": {"bank-cc-1111": "bank-cc-2222"},
+      "names": {"bank-cc-2222": "My Travel Card"}
     }
 
 merge: an account that continues under a new id (a card replaced or converted
 to a new number). Its balances and transactions move to the new id, so net
 worth does not keep counting the old card's last balance.
+
+names: display name for an account, for statements that print no product
+name or a confusing one.
 """
 
 import json
@@ -24,6 +28,7 @@ FILENAME = "accounts.json"
 
 class AccountSettings(BaseModel):
     merge: dict[str, str] = {}
+    names: dict[str, str] = {}
 
 
 def load(data_dir: Path) -> AccountSettings:
@@ -42,6 +47,16 @@ def _final_id(account_id: str, merge: dict[str, str]) -> str:
 
 
 def apply(data: FinanceData, settings: AccountSettings) -> FinanceData:
+    data = _merge(data, settings)
+    if settings.names:
+        data.accounts = [
+            a.model_copy(update={"name": settings.names[a.id]}) if a.id in settings.names else a
+            for a in data.accounts
+        ]
+    return data
+
+
+def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:
     if not settings.merge:
         return data
     ids = {a.id for a in data.accounts}
