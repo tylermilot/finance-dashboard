@@ -25,7 +25,7 @@ class ParserReport:
 
 def _statement_files(parser: StatementParser, finances_dir: Path) -> list[Path]:
     folder = finances_dir / parser.folder
-    files = {p for pattern in parser.patterns for p in folder.rglob(pattern)}
+    files = {p for pattern in parser.patterns for p in folder.rglob(pattern, case_sensitive=False)}
     return sorted(files)
 
 
