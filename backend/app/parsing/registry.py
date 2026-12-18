@@ -2,6 +2,7 @@ from app.parsing.base import StatementParser
 from app.parsing.bilt import BiltParser
 from app.parsing.capital_one import CapitalOneParser
 from app.parsing.chase import ChaseParser
+from app.parsing.citi import CitiParser
 from app.parsing.marcus import MarcusParser
 from app.parsing.navy_federal import NavyFederalParser
 from app.parsing.wells_fargo import WellsFargoParser
@@ -14,4 +15,5 @@ PARSERS: list[StatementParser] = [
     CapitalOneParser(),
     WellsFargoParser(),
     BiltParser(),
+    CitiParser(),
 ]

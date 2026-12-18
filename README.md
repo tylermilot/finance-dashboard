@@ -35,7 +35,7 @@ cd backend
 ```
 Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards.
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards.
 
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
