@@ -123,7 +123,6 @@ def parse_words(pages: list[list[dict]]) -> ParseResult:
 
 class NavyFederalCardParser:
     name = "navy_federal_card"
-    folder = "CreditCardStatements/Navy Federal Cash Rewards"
     patterns = ("*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

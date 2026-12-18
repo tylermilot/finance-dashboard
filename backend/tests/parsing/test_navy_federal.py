@@ -26,7 +26,7 @@ Statement Period
 Statement of Account
 For JANE Q SAMPLE
 Checking
-EveryDay Checking - 9990001234
+Sample Checking - 9990001234
 Date Transaction Detail Amount($) Balance($)
 10-18 Beginning Balance 1,000.00
 10-20 Paid To - Example Card Autopay Chk 123 400.00- 600.00
@@ -46,7 +46,7 @@ Statement Period
 Statement of Account
 For JANE Q SAMPLE
 Savings
-Membership Savings - 9990005678
+Sample Savings - 9990005678
 Date Transaction Detail Amount($) Balance($)
 10-18 Beginning Balance 50.00
 No Transactions This Period
@@ -64,7 +64,7 @@ def test_parses_accounts_balances_and_signed_transactions():
 
     assert {a.id for a in data.accounts} == {"nfcu-checking-1234", "nfcu-savings-5678"}
     checking = next(a for a in data.accounts if a.type is AccountType.CHECKING)
-    assert checking.name == "EveryDay Checking"
+    assert checking.name == "Sample Checking"
     assert checking.institution == "Navy Federal"
 
     balances = {b.account_id: (b.date, b.balance) for b in data.balances}
@@ -86,7 +86,7 @@ def test_transaction_ids_are_stable_and_unique():
 
 def test_wrapped_line_and_page_break_inside_section():
     wrapped = """Statement of Account
-EveryDay Checking - 9990001234
+Sample Checking - 9990001234
 Date Transaction Detail Amount($) Balance($)
 12-18 Beginning Balance 100.00
 12-20 POS Debit - Debit Card 1111 Transaction 12-19-26 Grocery Mart #12 345 Sample
@@ -94,7 +94,7 @@ Town VA 25.00- 75.00
 Page 3 of 4
 Statement Period
 12/18/26 - 01/17/27
-EveryDay Checking - 9990001234 (Continued from previous page)
+Sample Checking - 9990001234 (Continued from previous page)
 Date Transaction Detail Amount($) Balance($)
 01-05 Deposit - Payroll 1,000.00 1,075.00
 01-17 Ending Balance 1,075.00

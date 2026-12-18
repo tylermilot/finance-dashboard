@@ -20,11 +20,11 @@ class ParseResult:
 class StatementParser(Protocol):
     """One parser per institution / statement format.
 
-    folder: path under FINANCES_DIR that holds this parser's statements.
+    Statements are read from FINANCES_DIR/<name>/ unless data/accounts.json
+    "folders" points the parser somewhere else (see app.account_settings).
     """
 
     name: str
-    folder: str
     patterns: tuple[str, ...]
 
     def parse(self, path: Path) -> ParseResult: ...

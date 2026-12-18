@@ -140,7 +140,6 @@ def parse_text(text: str) -> ParseResult:
 
 class MarcusParser:
     name = "marcus"
-    folder = "BankAccountStatements/Marcus High Yield Savings"
     patterns = ("STMTCMB*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

@@ -35,15 +35,18 @@ cd backend
 ```
 Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest), Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance).
+Each parser reads `<Finances>/<parser name>/` (e.g. `chase/`, `citi/`, any subfolders) unless `folders` below points it elsewhere. Parser names: `navy_federal`, `marcus`, `chase`, `capital_one`, `wells_fargo`, `bilt`, `citi`, `cfna`, `navy_federal_card`.
+
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance).
 
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
-If a card is replaced or converted and gets a new number, tell ingest it is the same account (`merge`). To change the name the dashboard shows for an account, use `names`:
+If a card is replaced or converted and gets a new number, tell ingest it is the same account (`merge`). To change the name the dashboard shows for an account, use `names`. To read a parser's statements from your own folders, use `folders` (paths relative to the Finances folder):
 ```json
 {
   "merge": { "bank-cc-1111": "bank-cc-2222" },
-  "names": { "bank-cc-2222": "My Travel Card" }
+  "names": { "bank-cc-2222": "My Travel Card" },
+  "folders": { "chase": ["Cards/Chase"] }
 }
 ```
 The old card's balances and transactions move to the new id, so net worth doesn't keep its last balance.

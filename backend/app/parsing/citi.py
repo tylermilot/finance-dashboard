@@ -1,6 +1,6 @@
-"""Citi credit card statements (e.g. Costco Anywhere Visa).
+"""Citi credit card statements.
 
-    Costco Anywhere Visa Card by Citi
+    Sample Rewards Visa Card by Citi
     Account number ending in: 0000
     New balance as of 02/04/30: $20.00
     Previous balance $500.00
@@ -36,7 +36,7 @@ _LAST4 = re.compile(r"ending in:? (\d{4})\b")
 _CLOSING = re.compile(r"New balance as of (\d\d/\d\d/\d\d):")
 _PREVIOUS = re.compile(rf"^Previous balance ({_MONEY})", re.M)
 _NEW = re.compile(rf"^New balance ({_MONEY})", re.M)
-# "Costco Anywhere Visa® Card by Citi" (the ® may extract as any odd character)
+# "<Product>® Card by Citi" (the ® may extract as any odd character)
 _PRODUCT = re.compile(r"([A-Z][A-Za-z ]+?)[^\w\s]? Card by Citi")
 _TABLE_HEADER = "Date Date Description Amount"
 _ACTIVITY_END = re.compile(r"totals year-to-date", re.I)
@@ -118,7 +118,6 @@ def parse_text(text: str) -> ParseResult:
 
 class CitiParser:
     name = "citi"
-    folder = "CreditCardStatements/Citi Bank Costco"
     patterns = ("*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

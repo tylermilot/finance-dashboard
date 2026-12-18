@@ -14,7 +14,6 @@ class FakeParser:
     """Treats each .txt file as one statement: 'YYYY-MM-DD,name,balance'."""
 
     name = "fake"
-    folder = "Bank"
     patterns = ("*.txt",)
 
     def parse(self, path: Path) -> ParseResult:
@@ -25,7 +24,7 @@ class FakeParser:
 
 
 def test_ingest_keeps_newest_account_name(tmp_path):
-    bank = tmp_path / "Bank" / "2026"
+    bank = tmp_path / "fake" / "2026"
     bank.mkdir(parents=True)
     (bank / "b.txt").write_text("2026-02-01,New Name,20")
     (bank / "a.txt").write_text("2026-01-01,Old Name,10")
@@ -52,8 +51,19 @@ def test_ingest_skips_the_same_statement_saved_twice(tmp_path):
     (bank / "march.txt").write_text("2026-03-01,Checking,10")
     (bank / "march (copy).txt").write_text("2026-03-01,Checking,10")
 
-    data, reports = ingest(tmp_path, parsers=[FakeParser()])
+    data, reports = ingest(tmp_path, parsers=[FakeParser()], folders={"fake": ["Bank"]})
 
     assert len(data.balances) == 1
     assert len(reports[0].warnings) == 1
     assert "skipped, same statement as" in reports[0].warnings[0]
+
+
+def test_ingest_reads_every_configured_folder_and_only_those(tmp_path):
+    for folder, day in (("Old Bank", "2026-01-01"), ("New Bank", "2026-02-01"), ("fake", "2026-03-01")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "s.txt").write_text(f"{day},Checking,10")
+
+    data, reports = ingest(tmp_path, parsers=[FakeParser()], folders={"fake": ["Old Bank", "New Bank"]})
+
+    assert [b.date.month for b in data.balances] == [1, 2]
+    assert reports[0].files == 2

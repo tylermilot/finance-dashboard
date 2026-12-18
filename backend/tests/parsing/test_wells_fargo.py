@@ -14,7 +14,7 @@ Previous Balance $ 500.00 New Balance $ 1,020.00
 Payments -$ 500.00 Minimum Payment Due $ 25.00
 New Balance $1,020.00
 Statement Closing Date 01/04/2030
-Sample Bilt rewards notice
+Sample rewards notice
 Transaction Summary
 Trans Date Post Date Reference Number Description of Transaction or Credit Amount
 12/20 12/20 1111111 22222AAAA0000BBBB SAMPLE RENT SAMPLETOWN ZZ $1,000.00
@@ -26,11 +26,11 @@ Interest Charged
 01/04 01/04 Interest Charge on Purchases $0.00
 TOTAL INTEREST FOR THIS PERIOD $0.00
 2030 Totals Year-to-Date
-BiltProtect Summary
+Sample Protection Summary
 01/03 01/03 IGNORED ROW AFTER TOTALS $99.00
 """
 
-CURRENT = """WELLS FARGO AUTOGRAPH VISA SIGNATURE CARD
+CURRENT = """WELLS FARGO SAMPLE VISA SIGNATURE CARD
 Account ending in 2222
 Statement Period 01/05/2030 to 02/04/2030
 Previous Balance $1,020.00 Total Credit Limit $10,000
@@ -51,7 +51,7 @@ def test_classic_layout():
     data = parse_text(CLASSIC).data
     [account] = data.accounts
     assert account.id == "wellsfargo-cc-1111"
-    assert account.name == "Bilt Mastercard"
+    assert account.name == "Credit Card"
     assert (data.balances[0].date, data.balances[0].balance) == (date(2030, 1, 4), 1020.00)
 
     rent, amazon, payment = data.transactions
@@ -67,7 +67,7 @@ def test_current_layout_uses_credit_marks_and_undated_interest():
     data = parse_text(CURRENT).data
     [account] = data.accounts
     assert account.id == "wellsfargo-cc-2222"
-    assert account.name == "Autograph"
+    assert account.name == "Sample"
     assert (data.balances[0].date, data.balances[0].balance) == (date(2030, 2, 4), -5.00)
 
     assert [t.amount for t in data.transactions] == [1020.00, -10.00, 20.00, -5.00]
@@ -84,4 +84,4 @@ def test_rejects_rows_that_do_not_match_balance_change():
 
 def test_rejects_non_wells_fargo_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")

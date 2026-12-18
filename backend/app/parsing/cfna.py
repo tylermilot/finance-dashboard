@@ -96,7 +96,6 @@ def parse_text(text: str) -> ParseResult:
 
 class CfnaParser:
     name = "cfna"
-    folder = "CreditCardStatements/CFNA Firestone"
     patterns = ("*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

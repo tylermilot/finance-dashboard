@@ -9,7 +9,7 @@ from app.parsing.base import StatementParseError
 from app.parsing.citi import parse_text
 
 STATEMENT = """Billing Inquiries and Customer Service
-1-800-000-0000 Costco Anywhere Visa\ufffd Card by Citi
+1-800-000-0000 Sample Rewards Visa\ufffd Card by Citi
 www.example.com Member Since 2029. Account number ending in: 0000
 JANUARY STATEMENT
 New balance as of 01/04/30: $20.00
@@ -43,7 +43,7 @@ def test_parses_card_balance_and_flips_signs():
 
     [account] = data.accounts
     assert account.id == "citi-cc-0000"
-    assert account.name == "Costco Anywhere Visa"
+    assert account.name == "Sample Rewards Visa"
     assert account.type is AccountType.CREDIT_CARD
     assert (data.balances[0].date, data.balances[0].balance) == (date(2030, 1, 4), 20.00)
     assert [t.amount for t in data.transactions] == [500.00, -10.00, -4.00, -6.00]
@@ -65,4 +65,4 @@ def test_rejects_rows_that_do_not_match_balance_change():
 
 def test_rejects_non_citi_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")
