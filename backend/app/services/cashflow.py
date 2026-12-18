@@ -1,8 +1,9 @@
 """Where the money went: pay -> taxes, retirement, health insurance, take home -> spending.
 
 A node-and-link graph for a Sankey chart, in columns left to right:
-  0  Income (gross pay from paystubs) and, when spending beat take-home pay,
-     Other money above it (savings, refunds, or months before paystub records)
+  0  Income (gross pay from paystubs, and estimates from data/income.json) and,
+     when spending beat take-home pay, Other income above it (savings, refunds,
+     money from friends)
   1  Take Home, Retirement, Taxes, Medicare, Social Security, Health Insurance
      (and any other deductions): gross pay against what reaches take-home
   2  Spending categories, Unspent, and the income taxes (Federal, State)
@@ -45,6 +46,10 @@ class FlowLink(BaseModel):
 class Flow(BaseModel):
     nodes: list[FlowNode] = []
     links: list[FlowLink] = []
+
+
+def formatted(amount: float) -> str:
+    return f"${amount:,.0f}"
 
 
 class _Builder:
@@ -96,13 +101,17 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str]) ->
     other_money = max(spent - take_home_in, 0.0)
     unspent = max(take_home_in - spent, 0.0)
 
-    # Column 0. Other money sits on top: it only feeds Take Home, the top of
+    # Column 0. Other income sits on top: it only feeds Take Home, the top of
     # column 1, so its ribbon never crosses the ones from Income.
     if other_money > 0.005:
-        b.node("other_money", "Other money", 0, other_money, "other_money",
-               "Other money: savings, refunds, or months without paystubs")
+        b.node("other_money", "Other income", 0, other_money, "other_money",
+               "Other income: spending beyond take-home pay (savings, refunds, money from friends)")
     if gross > 0.005:
-        b.node("income", "Income", 0, gross, "income", "Income (gross pay)")
+        estimated = sum(p.gross for p in paychecks if p.estimated)
+        label = "Income (gross pay)"
+        if estimated > 0.005:
+            label = f"Income (gross pay; {formatted(estimated)} estimated from salary)"
+        b.node("income", "Income", 0, gross, "income", label)
 
     # Column 1: Take Home, then what came out of the paycheck before it
     b.node(TAKE_HOME, TAKE_HOME, 1, take_home_in + other_money, "take_home", "Take Home (net pay)")

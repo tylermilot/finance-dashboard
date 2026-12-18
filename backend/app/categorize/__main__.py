@@ -1,5 +1,7 @@
 """Re-categorize the stored data after editing data/categories.json (no re-parsing).
 
+Also rebuilds estimated paychecks after editing data/income.json.
+
     python -m app.categorize            # apply rules, save, show what is left
     python -m app.categorize --top 50   # show more groups
 """
@@ -7,7 +9,7 @@
 import argparse
 from collections import Counter
 
-from app import store
+from app import income_estimates, store
 from app.categorize import categorize, load
 from app.categorize.review import needs_review
 from app.config import load_settings
@@ -22,6 +24,7 @@ def main() -> None:
 
     settings = load_settings()
     data = categorize(store.load(settings.data_dir), load(settings.data_dir))
+    data = income_estimates.apply(data, income_estimates.load(settings.data_dir))
     store.save(data, settings.data_dir)
 
     sources = Counter(t.category_source or "none" for t in data.transactions)
@@ -32,6 +35,8 @@ def main() -> None:
         1 for p in data.paychecks for i in p.items if i.category is None and i.kind is not PayItemKind.TAXABLE_BENEFIT
     )
     print(f"paystub lines without a category: {uncategorized_items}")
+    estimated = sum(p.estimated for p in data.paychecks)
+    print(f"paychecks: {len(data.paychecks) - estimated} from paystubs, {estimated} estimated from data/income.json")
     groups = needs_review(data, include_hints=args.hints)
     print(f"{len(groups)} merchant groups need a category. Largest:")
     for g in groups[: args.top]:

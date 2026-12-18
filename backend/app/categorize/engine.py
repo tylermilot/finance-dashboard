@@ -14,6 +14,9 @@ def categorize(data: FinanceData, settings: CategorySettings) -> FinanceData:
     pay_rules = settings.pay_items + builtin.PAY_ITEMS
     paychecks = []
     for p in data.paychecks:
+        if p.estimated:  # made up from a salary; its items already carry categories
+            paychecks.append(p)
+            continue
         items = [
             i.model_copy(update={"category": next((r.category for r in pay_rules if r.pattern.search(i.label)), None)})
             for i in p.items

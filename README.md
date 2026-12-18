@@ -48,6 +48,12 @@ After editing it, re-apply without re-parsing and see what still needs a categor
 .venv\Scripts\python -m app.categorize --top 50
 ```
 
+### Income without paystubs
+For months with no paystub, type your yearly salary into `data/income.json` (gitignored; format in
+`backend/app/income_estimates.py`). Each salary becomes estimated paychecks split into taxes, retirement
+and the rest like your real paystubs. If your paycheck deposits are in a statement, name them with
+`deposits` and their amounts are used as take-home pay. Rebuild with `python -m app.categorize`.
+
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
 If a card is replaced or converted and gets a new number, tell ingest it is the same account (`merge`). To change the name the dashboard shows for an account, use `names`. To read a parser's statements from your own folders, use `folders` (paths relative to the Finances folder):

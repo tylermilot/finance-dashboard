@@ -88,6 +88,8 @@ class Paycheck(BaseModel):
     gross: float
     net: float
     items: list[PayItem] = []
+    # True when made up from a salary in data/income.json, for months with no paystub.
+    estimated: bool = False
 
 
 class FinanceData(BaseModel):
