@@ -92,7 +92,7 @@ h1, h2 { margin: 0; }
 /* ---- Charts: categorical slots (validated light and dark), chrome and ink ---- */
 :root {
   --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
-  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
   --viz-other: #a3a3a3;
   --viz-source: #8c95a3;
   --viz-deduction: #b07a5a;
@@ -103,7 +103,7 @@ h1, h2 { margin: 0; }
 @media (prefers-color-scheme: dark) {
   :root {
     --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
-    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
     --viz-other: #6f7782;
     --viz-source: #5d6672;
     --viz-deduction: #9a6a4e;

@@ -45,7 +45,7 @@ _ONE_OFF: list[tuple[int, str, str, float]] = [
     (3, f"{_TH} > Vacations", "SAMPLE AIRLINES", 640.00),
     (4, f"{_TH} > Vacations", "SAMPLE BEACH HOTEL", 820.00),
     (11, f"{_TH} > Shopping > Gifts", "SAMPLE GIFT SHOP", 380.00),
-    (14, f"{_TH} > Medical", "SAMPLE CLINIC", 145.00),
+    (14, f"{_TH} > Health > Medical", "SAMPLE CLINIC", 145.00),
     (16, f"{_TH} > Vacations", "SAMPLE MOUNTAIN LODGE", 1_150.00),
     (21, f"{_TH} > Health > Personal care", "SAMPLE BARBERSHOP", 35.00),
     (22, f"{_TH} > Shopping > Gifts", "SAMPLE TOY STORE", 260.00),

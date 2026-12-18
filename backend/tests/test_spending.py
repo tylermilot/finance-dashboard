@@ -50,5 +50,13 @@ def test_endpoint_serves_mock_data_and_rejects_month_without_year():
     client = TestClient(app)
     body = client.get("/api/spending", params={"source": "mock", "year": 2026}).json()
     assert body["period"] == {"year": 2026, "month": None}
-    assert body["total"] > 0 and len(body["categories"]) >= 10
+    assert body["total"] > 0 and len(body["categories"]) >= 8
     assert client.get("/api/spending", params={"source": "mock", "month": 3}).status_code == 422
+
+
+def test_always_own_color_category_gets_a_slot_even_when_small():
+    from app.services.spending import COLOR_SLOTS, _color_order
+    ranked = [f"Big {i}" for i in range(COLOR_SLOTS + 3)] + ["Health"]
+    order = _color_order(ranked)
+    assert len(order) == COLOR_SLOTS and order[-1] == "Health" and f"Big {COLOR_SLOTS - 1}" not in order
+    assert _color_order(["A", "B"]) == ["A", "B"]  # no Health spending: nothing reserved
