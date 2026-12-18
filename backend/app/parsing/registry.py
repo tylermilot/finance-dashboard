@@ -4,6 +4,7 @@ from app.parsing.capital_one import CapitalOneParser
 from app.parsing.cfna import CfnaParser
 from app.parsing.chase import ChaseParser
 from app.parsing.citi import CitiParser
+from app.parsing.fidelity import FidelityParser
 from app.parsing.marcus import MarcusParser
 from app.parsing.navy_federal import NavyFederalParser
 from app.parsing.navy_federal_card import NavyFederalCardParser
@@ -20,4 +21,5 @@ PARSERS: list[StatementParser] = [
     CitiParser(),
     CfnaParser(),
     NavyFederalCardParser(),
+    FidelityParser(),
 ]

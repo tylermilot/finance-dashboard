@@ -35,9 +35,9 @@ cd backend
 ```
 Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
 
-Each parser reads `<Finances>/<parser name>/` (e.g. `chase/`, `citi/`, any subfolders) unless `folders` below points it elsewhere. Parser names: `navy_federal`, `marcus`, `chase`, `capital_one`, `wells_fargo`, `bilt`, `citi`, `cfna`, `navy_federal_card`.
+Each parser reads `<Finances>/<parser name>/` (e.g. `chase/`, `citi/`, any subfolders) unless `folders` below points it elsewhere. Parser names: `navy_federal`, `marcus`, `chase`, `capital_one`, `wells_fargo`, `bilt`, `citi`, `cfna`, `navy_federal_card`, `fidelity`.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance).
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance), Fidelity investment reports (account values only).
 
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
