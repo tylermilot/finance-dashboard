@@ -1,15 +1,16 @@
-"""Real data parsed from the statements in FINANCES_DIR.
+"""Real data: what `python -m app.ingest` parsed from your statements."""
 
-Parsers arrive in later PRs. Until then this source is empty, and the API
-reports that no real data has been loaded.
-"""
-
-from app.models import Account, BalanceSnapshot
+from app import store
+from app.config import load_settings
+from app.models import Account, BalanceSnapshot, FinanceData
 
 
 class RealDataSource:
+    def __init__(self, data: FinanceData | None = None):
+        self._data = data if data is not None else store.load(load_settings().data_dir)
+
     def accounts(self) -> list[Account]:
-        return []
+        return self._data.accounts
 
     def balances(self) -> list[BalanceSnapshot]:
-        return []
+        return self._data.balances

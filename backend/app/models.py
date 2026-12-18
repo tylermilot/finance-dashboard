@@ -39,3 +39,26 @@ class BalanceSnapshot(BaseModel):
     account_id: str
     date: date
     balance: float
+
+
+class Transaction(BaseModel):
+    """One line on a statement.
+
+    amount is signed from the account holder's view: positive is money in,
+    negative is money out.
+    """
+
+    id: str
+    account_id: str
+    date: date
+    description: str
+    amount: float
+    category: str | None = None
+
+
+class FinanceData(BaseModel):
+    """Everything parsed from statements; what the local store saves."""
+
+    accounts: list[Account] = []
+    balances: list[BalanceSnapshot] = []
+    transactions: list[Transaction] = []
