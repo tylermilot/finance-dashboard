@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- Personal finance safety ----
+# Real financial data and anything parsed from it must never be committed.
+data/
+*.sqlite
+*.db
+*.pdf
+*.PDF
+*.csv
+*.xlsx
+
+# Frontend
+node_modules/

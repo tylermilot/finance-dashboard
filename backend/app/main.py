@@ -1,0 +1,27 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import networth
+from app.config import load_settings
+
+
+def create_app() -> FastAPI:
+    settings = load_settings()
+    app = FastAPI(title="Personal Finance Dashboard API")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    # New panels: add a router module under app/api and include it here.
+    app.include_router(networth.router)
+    return app
+
+
+app = create_app()
