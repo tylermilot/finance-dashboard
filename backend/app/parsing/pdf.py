@@ -7,6 +7,11 @@ import pdfplumber
 logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 
-def pdf_text(path: Path) -> str:
+def pdf_text(path: Path, x_tolerance: float = 3) -> str:
+    """Text of every page.
+
+    x_tolerance: max gap (in points) between letters of one word. Lower it
+    for PDFs whose words come out glued together.
+    """
     with pdfplumber.open(path) as pdf:
-        return "\n".join(page.extract_text() or "" for page in pdf.pages)
+        return "\n".join(page.extract_text(x_tolerance=x_tolerance) or "" for page in pdf.pages)
