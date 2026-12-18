@@ -35,7 +35,7 @@ cd backend
 ```
 Re-run it after adding new statements. Then flip the dashboard switch to **Real data**.
 
-Supported so far: Navy Federal checking and savings, Marcus savings.
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards (Sapphire, Southwest).
 
 ## Frontend
 Start the backend first, then:
