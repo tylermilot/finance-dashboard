@@ -1,6 +1,6 @@
-"""Bilt card statements serviced by Cardless (Bilt Card 2.0: Blue, Obsidian, ...).
+"""Bilt card statements serviced by Cardless (Bilt Card 2.0).
 
-    Jane Sample Bilt Blue Card
+    Jane Sample Bilt Sample Card
     Jan 5 - Feb 4, 2030
     New balance as of Feb 4, 2030 Balance breakdown
     $20.00 Previous balance $500.00
@@ -56,7 +56,7 @@ def parse_text(text: str) -> ParseResult:
         raise StatementParseError("missing product, closing date or balances; not a Bilt statement?")
 
     closing = _date(as_of[1])
-    name = product[1].removeprefix("Bilt ").strip()  # "Blue Card"
+    name = product[1].removeprefix("Bilt ").strip()  # "Sample Card"
     account = Account(
         id="bilt-cc-" + name.lower().replace(" ", "-"),
         name=product[1],
@@ -111,7 +111,6 @@ def parse_text(text: str) -> ParseResult:
 
 class BiltParser:
     name = "bilt"
-    folder = "CreditCardStatements/Bilt Blue Card"
     patterns = ("*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

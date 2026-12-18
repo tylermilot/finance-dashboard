@@ -1,4 +1,4 @@
-"""Chase credit card statements (*-statements-NNNN-.pdf): Sapphire, Southwest, etc.
+"""Chase credit card statements (*-statements-NNNN-.pdf).
 
     ACCOUNT SUMMARY
     Account Number: XXXX XXXX XXXX 0000
@@ -48,18 +48,8 @@ _SECTIONS = (
 _ACTIVITY_END = "Totals Year-to-Date"
 _ROW = re.compile(r"^(\d\d)/(\d\d) (.+?) (-?[\d,]*\.\d\d)$")
 
-_CARD_NAMES = (("Southwest", "Southwest Rapid Rewards"), ("Sapphire", "Sapphire Preferred"))
-
-
 def _money(token: str) -> float:
     return parse_money(token.replace("$", ""))
-
-
-def _card_name(text: str) -> str:
-    for marker, name in _CARD_NAMES:
-        if marker in text:
-            return name
-    return "Credit Card"
 
 
 def parse_text(text: str) -> ParseResult:
@@ -73,7 +63,7 @@ def parse_text(text: str) -> ParseResult:
     closing = date(2000 + int(period[6]), int(period[4]), int(period[5]))
     account = Account(
         id=f"chase-cc-{account_match[1]}",
-        name=_card_name(text),
+        name="Chase Card",  # statements print no clean product name; rename in data/accounts.json
         institution=INSTITUTION,
         type=AccountType.CREDIT_CARD,
     )
@@ -127,7 +117,6 @@ def parse_text(text: str) -> ParseResult:
 
 class ChaseParser:
     name = "chase"
-    folder = "CreditCardStatements"
     patterns = ("*-statements-*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

@@ -2,7 +2,7 @@
 
 Each statement has one section per account:
 
-    EveryDay Checking - 1234567890
+    Sample Checking - 1234567890
     Date Transaction Detail Amount($) Balance($)
     01-05 Beginning Balance 1,000.00
     01-07 Paid To - Some Payee 250.00- 750.00
@@ -180,7 +180,6 @@ def parse_text(text: str) -> ParseResult:
 
 class NavyFederalParser:
     name = "navy_federal"
-    folder = "BankAccountStatements/Navy Federal Checking and Saving"
     patterns = ("*_STMSSCM.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

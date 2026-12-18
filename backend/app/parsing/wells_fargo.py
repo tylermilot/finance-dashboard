@@ -1,6 +1,6 @@
 """Wells Fargo credit card statements. Two layouts:
 
-Classic (e.g. the Bilt Mastercard era): credits carry a trailing "-".
+Classic (older statements): credits carry a trailing "-".
 
     Account Number Ending in 0000
     Previous Balance $ 500.00
@@ -12,11 +12,11 @@ Classic (e.g. the Bilt Mastercard era): credits carry a trailing "-".
     01/20 01/20 F000000AA00CHGDDA AUTOMATIC PAYMENT - THANK YOU $500.00-
     2030 Totals Year-to-Date
 
-Current (e.g. Autograph): separate Credits and Charges columns, plus a
+Current: separate Credits and Charges columns, plus a
 leading "card ending" column. Text extraction cannot tell the columns apart,
 so parse_pdf() marks amounts in the Credits column with " CR" first.
 
-    WELLS FARGO AUTOGRAPH VISA SIGNATURE CARD
+    WELLS FARGO SAMPLE VISA SIGNATURE CARD
     Account ending in 0000
     Statement Period 01/05/2030 to 02/04/2030
     Previous Balance $500.00
@@ -77,7 +77,7 @@ def _strip_reference(description: str) -> str:
 def _product_name(text: str) -> str:
     if m := _PRODUCT.search(text):
         return m[1].title()
-    return "Bilt Mastercard" if "Bilt" in text else "Credit Card"
+    return "Credit Card"
 
 
 def parse_text(text: str) -> ParseResult:
@@ -168,7 +168,6 @@ def _mark_credit_column(path: Path) -> str:
 
 class WellsFargoParser:
     name = "wells_fargo"
-    folder = "CreditCardStatements/Wells Fargo Autograph"
     patterns = ("*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

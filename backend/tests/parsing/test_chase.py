@@ -8,7 +8,7 @@ from app.models import AccountType
 from app.parsing.base import StatementParseError
 from app.parsing.chase import parse_text
 
-STATEMENT = """Sample Sapphire Preferred rewards text
+STATEMENT = """Sample rewards text
 ACCOUNT SUMMARY
 Account Number: XXXX XXXX XXXX 4321
 Previous Balance $1,000.00
@@ -41,7 +41,7 @@ def test_parses_card_balance_and_flips_signs():
 
     [account] = data.accounts
     assert account.id == "chase-cc-4321"
-    assert account.name == "Sapphire Preferred"
+    assert account.name == "Chase Card"
     assert account.type is AccountType.CREDIT_CARD
     assert (data.balances[0].date, data.balances[0].balance) == (date(2027, 1, 21), 135.50)
 
@@ -69,4 +69,4 @@ def test_rejects_rows_that_do_not_match_balance_change():
 
 def test_rejects_non_chase_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")

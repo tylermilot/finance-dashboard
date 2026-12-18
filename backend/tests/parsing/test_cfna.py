@@ -54,4 +54,4 @@ def test_rejects_rows_that_do_not_match_balance_change():
 
 def test_rejects_non_cfna_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")

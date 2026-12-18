@@ -23,13 +23,23 @@ class ParserReport:
     warnings: list[str] = field(default_factory=list)
 
 
-def _statement_files(parser: StatementParser, finances_dir: Path) -> list[Path]:
-    folder = finances_dir / parser.folder
-    files = {p for pattern in parser.patterns for p in folder.rglob(pattern, case_sensitive=False)}
+def _statement_files(parser: StatementParser, finances_dir: Path, folders: list[str]) -> list[Path]:
+    files = {
+        p
+        for folder in folders
+        for pattern in parser.patterns
+        for p in (finances_dir / folder).rglob(pattern, case_sensitive=False)
+    }
     return sorted(files)
 
 
-def ingest(finances_dir: Path, parsers: list[StatementParser] = PARSERS) -> tuple[FinanceData, list[ParserReport]]:
+def ingest(
+    finances_dir: Path,
+    parsers: list[StatementParser] = PARSERS,
+    folders: dict[str, list[str]] | None = None,
+) -> tuple[FinanceData, list[ParserReport]]:
+    """folders: parser name -> folders under finances_dir; default is a folder named after the parser."""
+    folders = folders or {}
     accounts: dict[str, tuple[date | None, Account]] = {}
     # A statement is identified by (account, closing date). The same statement saved
     # twice under different names would otherwise double-count its transactions.
@@ -40,7 +50,7 @@ def ingest(finances_dir: Path, parsers: list[StatementParser] = PARSERS) -> tupl
     for parser in parsers:
         report = ParserReport(parser.name)
         reports.append(report)
-        for path in _statement_files(parser, finances_dir):
+        for path in _statement_files(parser, finances_dir, folders.get(parser.name, [parser.name])):
             report.files += 1
             rel = path.relative_to(finances_dir)
             try:
@@ -78,8 +88,9 @@ def main() -> None:
     if args.finances_dir is None:
         ap.error("pass --finances-dir or set FINANCES_DIR")
 
-    data, reports = ingest(args.finances_dir)
-    data = account_settings.apply(data, account_settings.load(settings.data_dir))
+    local = account_settings.load(settings.data_dir)
+    data, reports = ingest(args.finances_dir, folders=local.folders)
+    data = account_settings.apply(data, local)
     path = store.save(data, settings.data_dir)
 
     for r in reports:

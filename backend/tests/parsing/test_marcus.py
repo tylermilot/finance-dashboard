@@ -65,4 +65,4 @@ def test_rejects_statement_that_does_not_add_up():
 
 def test_rejects_non_marcus_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")

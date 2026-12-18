@@ -1,6 +1,6 @@
-"""Capital One credit card statements (Savor, SavorOne, ...).
+"""Capital One credit card statements.
 
-    Savor Credit Card | World Elite Mastercard ending in 0000
+    Sample Rewards Credit Card | World Elite Mastercard ending in 0000
     Jan 05, 2030 - Feb 04, 2030 | 31 days in Billing Cycle
     Previous Balance $500.00
     New Balance = $20.00
@@ -109,7 +109,6 @@ def parse_text(text: str) -> ParseResult:
 
 class CapitalOneParser:
     name = "capital_one"
-    folder = "CreditCardStatements/Capital One Savor"
     patterns = ("*.pdf",)
 
     def parse(self, path: Path) -> ParseResult:

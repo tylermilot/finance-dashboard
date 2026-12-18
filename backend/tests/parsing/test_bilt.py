@@ -8,7 +8,7 @@ from app.models import AccountType
 from app.parsing.base import StatementParseError
 from app.parsing.bilt import parse_text
 
-STATEMENT = """Jane Sample Bilt Blue Card
+STATEMENT = """Jane Sample Bilt Sample Card
 jane@example.com Jan 5 - Feb 4, 2030
 New balance as of Feb 4, 2030 Balance breakdown
 $20.00 Previous balance $500.00
@@ -18,7 +18,7 @@ Payment due by Account summary
 Mar 1, 2030 Credit limit $9,000.00
 Available credit $8,980.00
 Page 1 of 3
-Jane Sample Bilt Blue Card
+Jane Sample Bilt Sample Card
 Payments and credits
 Date Description Amount
 Jan 20, 2030 AUTOPAY PAYMENT -$500.00
@@ -42,8 +42,8 @@ def test_parses_card_balance_and_flips_signs():
     data = parse_text(STATEMENT).data
 
     [account] = data.accounts
-    assert account.id == "bilt-cc-blue-card"
-    assert account.name == "Bilt Blue Card"
+    assert account.id == "bilt-cc-sample-card"
+    assert account.name == "Bilt Sample Card"
     assert account.type is AccountType.CREDIT_CARD
     assert (data.balances[0].date, data.balances[0].balance) == (date(2030, 2, 4), 20.00)
     assert [t.amount for t in data.transactions] == [500.00, 5.00, -20.00, -5.00]
@@ -69,4 +69,4 @@ def test_rejects_rows_that_do_not_match_balance_change():
 
 def test_rejects_non_bilt_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")

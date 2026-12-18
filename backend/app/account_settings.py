@@ -5,7 +5,8 @@ accounts lives here. Example:
 
     {
       "merge": {"bank-cc-1111": "bank-cc-2222"},
-      "names": {"bank-cc-2222": "My Travel Card"}
+      "names": {"bank-cc-2222": "My Travel Card"},
+      "folders": {"chase": ["Cards/Chase"]}
     }
 
 merge: an account that continues under a new id (a card replaced or converted
@@ -14,6 +15,9 @@ worth does not keep counting the old card's last balance.
 
 names: display name for an account, for statements that print no product
 name or a confusing one.
+
+folders: where each parser's statements are, relative to FINANCES_DIR. A
+parser not listed here reads FINANCES_DIR/<parser name>/.
 """
 
 import json
@@ -29,6 +33,7 @@ FILENAME = "accounts.json"
 class AccountSettings(BaseModel):
     merge: dict[str, str] = {}
     names: dict[str, str] = {}
+    folders: dict[str, list[str]] = {}
 
 
 def load(data_dir: Path) -> AccountSettings:

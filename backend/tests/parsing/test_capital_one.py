@@ -9,7 +9,7 @@ from app.parsing.base import StatementParseError
 from app.parsing.capital_one import parse_text
 
 STATEMENT = """Page 1 of 3
-Savor Credit Card | World Elite Mastercard ending in 0000
+Sample Rewards Credit Card | World Elite Mastercard ending in 0000
 Dec 20, 2029 - Jan 19, 2030 | 31 days in Billing Cycle
 Payment Information Account Summary
 Payment Due Date For online and phone payments, the Previous Balance $500.00
@@ -49,7 +49,7 @@ def test_parses_card_balance_and_flips_signs():
 
     [account] = data.accounts
     assert account.id == "capitalone-cc-0000"
-    assert account.name == "Savor"
+    assert account.name == "Sample Rewards"
     assert account.type is AccountType.CREDIT_CARD
     assert (data.balances[0].date, data.balances[0].balance) == (date(2030, 1, 19), 123.00)
 
@@ -66,8 +66,8 @@ def test_dates_roll_back_a_year_and_interest_lands_on_closing_date():
 
 
 def test_reads_older_product_name():
-    older = STATEMENT.replace("Savor Credit Card", "SavorOne Credit Card")
-    assert parse_text(older).data.accounts[0].name == "SavorOne"
+    older = STATEMENT.replace("Sample Rewards Credit Card", "Sample Cash Credit Card")
+    assert parse_text(older).data.accounts[0].name == "Sample Cash"
 
 
 def test_rejects_rows_that_do_not_match_balance_change():
@@ -78,4 +78,4 @@ def test_rejects_rows_that_do_not_match_balance_change():
 
 def test_rejects_non_capital_one_text():
     with pytest.raises(StatementParseError):
-        parse_text("Statement of Account\nEveryDay Checking - 123456789")
+        parse_text("Statement of Account\nSample Checking - 123456789")
