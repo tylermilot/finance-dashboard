@@ -1,4 +1,5 @@
 from app.parsing.base import StatementParser
+from app.parsing.chase import ChaseParser
 from app.parsing.marcus import MarcusParser
 from app.parsing.navy_federal import NavyFederalParser
 
@@ -6,4 +7,5 @@ from app.parsing.navy_federal import NavyFederalParser
 PARSERS: list[StatementParser] = [
     NavyFederalParser(),
     MarcusParser(),
+    ChaseParser(),
 ]
