@@ -10,7 +10,7 @@ from app.categorize.review import merchant_key, needs_review
 from app.models import Account, AccountType, FinanceData, Paycheck, PayItem, PayItemKind, Transaction
 
 GROCERY = "Take Home > Food > Groceries"
-GYM = "Take Home > Gym/health"
+GYM = "Take Home > Health > Gym"
 
 
 def txn(tid: str, description: str, amount: float, account: str = "bank-1", bank_category: str | None = None):

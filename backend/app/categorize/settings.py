@@ -3,7 +3,7 @@
     {
       "rules": [
         {"match": "SAMPLE GROCERY", "category": "Take Home > Food > Groceries"},
-        {"match": "^SAMPLE GYM", "category": "Take Home > Gym/health", "direction": "out"},
+        {"match": "^SAMPLE GYM", "category": "Take Home > Health > Gym", "direction": "out"},
         {"match": "TRANSFER TO SAVINGS", "category": "Transfer", "account": "bank-checking-0000"}
       ],
       "pay_items": [{"match": "^Sample Stock Plan$", "category": "Take Home > Savings"}],

@@ -88,6 +88,25 @@ class Paycheck(BaseModel):
     gross: float
     net: float
     items: list[PayItem] = []
+    # True when made up from a salary in data/income.json, for months with no paystub.
+    estimated: bool = False
+
+
+class ContributionBy(StrEnum):
+    YOU = "you"
+    EMPLOYER = "employer"
+
+
+class RetirementContribution(BaseModel):
+    """Money paid into a workplace retirement plan on one day, from one source."""
+
+    id: str
+    account_id: str
+    date: date
+    by: ContributionBy
+    # The plan's name for the money type, e.g. "ROTH BASIC" or "EMPLOYER MATCH".
+    source: str
+    amount: float
 
 
 class FinanceData(BaseModel):
@@ -97,3 +116,4 @@ class FinanceData(BaseModel):
     balances: list[BalanceSnapshot] = []
     transactions: list[Transaction] = []
     paychecks: list[Paycheck] = []
+    retirement_contributions: list[RetirementContribution] = []

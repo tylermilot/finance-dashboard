@@ -114,5 +114,6 @@ def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:
             "accounts": [a for a in data.accounts if a.id not in remap],
             "balances": [moved(b) for b in data.balances],
             "transactions": [moved(t) for t in data.transactions],
+            "retirement_contributions": [moved(c) for c in data.retirement_contributions],
         }
     )

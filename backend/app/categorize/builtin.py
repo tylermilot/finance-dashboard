@@ -26,7 +26,7 @@ BANK_HINTS: dict[str, str] = {
     "Travel": f"{_TAKE_HOME} > Vacations",
     "Clothing/Shoes": f"{_TAKE_HOME} > Shopping > Personal",
     "General Merchandise": f"{_TAKE_HOME} > Shopping > Personal",
-    "Healthcare/Medical": f"{_TAKE_HOME} > Medical",
+    "Healthcare/Medical": f"{_TAKE_HOME} > Health > Medical",
 }
 
 # Paystub line labels used by common payroll systems.

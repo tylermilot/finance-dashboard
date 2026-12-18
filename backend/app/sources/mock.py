@@ -2,7 +2,10 @@
 
 from datetime import date
 
-from app.models import Account, AccountType, BalanceSnapshot, Transaction
+from app.models import (
+    Account, AccountType, BalanceSnapshot, ContributionBy, Paycheck, PayItem, PayItemKind, RetirementContribution,
+    Transaction,
+)
 
 _AS_OF = date(2026, 11, 30)
 
@@ -28,23 +31,26 @@ _MONTHLY: list[tuple[str, str, float, float]] = [
     (f"{_TH} > Food > Groceries", "SAMPLE MARKET", 420.00, 90),
     (f"{_TH} > Food > Eating out", "SAMPLE BISTRO", 260.00, 120),
     (f"{_TH} > Gas and car expenses", "SAMPLE FUEL", 150.00, 50),
-    (f"{_TH} > Transportation", "SAMPLE RIDESHARE", 40.00, 30),
+    (f"{_TH} > Vacations > Transportation", "SAMPLE RIDESHARE", 40.00, 30),
     (f"{_TH} > Shopping > Personal", "SAMPLE OUTFITTERS", 180.00, 140),
-    (f"{_TH} > Golf", "SAMPLE GOLF CLUB", 120.00, 100),
-    (f"{_TH} > Gym/health", "SAMPLE FITNESS", 45.00, 0),
-    (f"{_TH} > Entertainment", "SAMPLE CINEMA", 110.00, 80),
-    (f"{_TH} > Subscriptions", "SAMPLE STREAMING", 32.00, 0),
+    (f"{_TH} > Entertainment > Golf", "SAMPLE GOLF CLUB", 120.00, 100),
+    (f"{_TH} > Health > Gym", "SAMPLE FITNESS", 45.00, 0),
+    (f"{_TH} > Entertainment > Movies", "SAMPLE CINEMA", 45.00, 30),
+    (f"{_TH} > Entertainment", "SAMPLE CONCERT HALL", 70.00, 60),
+    (f"{_TH} > Entertainment > Video games", "SAMPLE GAME STORE", 25.00, 25),
+    (f"{_TH} > Entertainment > Subscriptions", "SAMPLE STREAMING", 32.00, 0),
     (f"{_TH} > Savings", "TRANSFER TO SAMPLE BROKERAGE", 600.00, 0),
     (f"{_TH} > Loans", "SAMPLE AUTO LOAN PAYMENT", 310.00, 0),
+    (f"{_TH} > Loans > Student loans", "SAMPLE STUDENT LOAN SERVICER", 180.00, 0),
 ]
 # Occasional spending: (month number in the series, category, description, amount)
 _ONE_OFF: list[tuple[int, str, str, float]] = [
     (3, f"{_TH} > Vacations", "SAMPLE AIRLINES", 640.00),
     (4, f"{_TH} > Vacations", "SAMPLE BEACH HOTEL", 820.00),
     (11, f"{_TH} > Shopping > Gifts", "SAMPLE GIFT SHOP", 380.00),
-    (14, f"{_TH} > Medical", "SAMPLE CLINIC", 145.00),
+    (14, f"{_TH} > Health > Medical", "SAMPLE CLINIC", 145.00),
     (16, f"{_TH} > Vacations", "SAMPLE MOUNTAIN LODGE", 1_150.00),
-    (21, f"{_TH} > Personal care", "SAMPLE BARBERSHOP", 35.00),
+    (21, f"{_TH} > Health > Personal care", "SAMPLE BARBERSHOP", 35.00),
     (22, f"{_TH} > Shopping > Gifts", "SAMPLE TOY STORE", 260.00),
 ]
 _START = (2025, 1)
@@ -78,6 +84,34 @@ def _txn(n: int, day: date, description: str, amount: float, category: str | Non
                        amount=round(amount, 2), category=category, category_source="rule" if category else None)
 
 
+# A made-up paystub, paid twice a month: (kind, label, category, amount).
+_PAY_ITEMS: list[tuple[PayItemKind, str, str, float]] = [
+    (PayItemKind.EARNING, "Regular", "Income", 2_900.00),
+    (PayItemKind.PRE_TAX, "401K", "Retirement", 174.00),
+    (PayItemKind.PRE_TAX, "Medical", "Health Insurance", 68.00),
+    (PayItemKind.TAX, "Fed W/H", "Taxes > Federal", 330.00),
+    (PayItemKind.TAX, "ZZ W/H", "Taxes > State", 128.00),
+    (PayItemKind.TAX, "Social Security", "Taxes > Social Security", 180.00),
+    (PayItemKind.TAX, "Medicare", "Taxes > Medicare", 42.00),
+]
+
+
+def _paychecks() -> list[Paycheck]:
+    out = []
+    gross = sum(a for k, _, _, a in _PAY_ITEMS if k is PayItemKind.EARNING)
+    net = gross - sum(a for k, _, _, a in _PAY_ITEMS if k is not PayItemKind.EARNING)
+    for i in range(_MONTHS):
+        year, month = _month(i)
+        for start, end in ((1, 15), (16, 28)):
+            out.append(Paycheck(
+                id=f"mock-pay-{year}-{month}-{start}", pay_date=date(year, month, end),
+                period_start=date(year, month, start), period_end=date(year, month, end),
+                gross=gross, net=round(net, 2),
+                items=[PayItem(kind=k, label=label, amount=a, category=c) for k, label, c, a in _PAY_ITEMS],
+            ))
+    return out
+
+
 class MockDataSource:
     def accounts(self) -> list[Account]:
         return [account for account, _ in _ACCOUNTS]
@@ -90,3 +124,14 @@ class MockDataSource:
 
     def transactions(self) -> list[Transaction]:
         return _transactions()
+
+    def paychecks(self) -> list[Paycheck]:
+        return _paychecks()
+
+    def retirement_contributions(self) -> list[RetirementContribution]:
+        # A made-up yearly employer match, paid each February.
+        return [
+            RetirementContribution(id=f"mock-match-{y}", account_id="mock-401k", date=date(y, 2, 14),
+                                   by=ContributionBy.EMPLOYER, source="EMPLOYER MATCH", amount=amount)
+            for y, amount in ((2025, 3_480.00), (2026, 3_620.00))
+        ]

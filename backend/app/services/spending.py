@@ -5,13 +5,16 @@ from collections import defaultdict
 from pydantic import BaseModel
 
 from app.categorize import taxonomy
-from app.models import Transaction
+from app.models import ContributionBy, Paycheck, Transaction
+from app.services.cashflow import Flow, build_flow
 from app.sources import DataSource
 
 TAKE_HOME = "Take Home"
-# Categories that get a fixed chart color: the largest all-time ones. Fixed by
-# entity, so switching periods never repaints a category.
-COLOR_SLOTS = 7
+# Categories that get a fixed chart color: the largest all-time ones, plus any
+# in ALWAYS_OWN_COLOR. Fixed by entity, so switching periods never repaints a
+# category. The rest fold into "Other". 8 slots: the validated palette's size.
+COLOR_SLOTS = 8
+ALWAYS_OWN_COLOR = ("Health",)
 
 
 class Amount(BaseModel):
@@ -40,6 +43,8 @@ class Spending(BaseModel):
     uncategorized: float
     categories: list[CategorySpend]
     color_order: list[str]
+    # Pay -> deductions and take home -> spending, for the Sankey chart.
+    flow: Flow
 
 
 def _take_home_path(t: Transaction) -> list[str] | None:
@@ -72,6 +77,17 @@ def _totals(transactions: list[Transaction]) -> list[CategorySpend]:
     return sorted(out, key=lambda c: -c.amount)
 
 
+def _color_order(ranked: list[str]) -> list[str]:
+    """Largest first, keeping room for the ALWAYS_OWN_COLOR categories that have any spending."""
+    pinned = [n for n in ALWAYS_OWN_COLOR if n in ranked]
+    picked = set(pinned)
+    for name in ranked:
+        if len(picked) >= COLOR_SLOTS:
+            break
+        picked.add(name)
+    return [n for n in ranked if n in picked]
+
+
 def compute_spending(source: DataSource, year: int | None = None, month: int | None = None) -> Spending:
     transactions = source.transactions()
     months: dict[int, set[int]] = defaultdict(set)
@@ -82,8 +98,12 @@ def compute_spending(source: DataSource, year: int | None = None, month: int | N
     def in_period(t: Transaction) -> bool:
         return (year is None or t.date.year == year) and (month is None or t.date.month == month)
 
+    def paid_in_period(p: Paycheck) -> bool:
+        return (year is None or p.pay_date.year == year) and (month is None or p.pay_date.month == month)
+
     selected = [t for t in transactions if in_period(t)]
     categories = _totals(selected)
+    color_order = _color_order([c.name for c in _totals(transactions)])
     uncategorized = -sum(t.amount for t in selected if t.category is None and t.amount < 0)
     return Spending(
         period=Period(year=year, month=month if year is not None else None),
@@ -92,5 +112,14 @@ def compute_spending(source: DataSource, year: int | None = None, month: int | N
         total=round(sum(c.amount for c in categories), 2),
         uncategorized=round(uncategorized, 2),
         categories=categories,
-        color_order=[c.name for c in _totals(transactions)[:COLOR_SLOTS]],
+        color_order=color_order,
+        flow=build_flow(
+            categories,
+            [p for p in source.paychecks() if paid_in_period(p)],
+            color_order,
+            employer_match=sum(
+                c.amount for c in source.retirement_contributions()
+                if c.by is ContributionBy.EMPLOYER and in_period(c)
+            ),
+        ),
     )

@@ -10,6 +10,7 @@ from app.parsing.kraken import KrakenParser
 from app.parsing.marcus import MarcusParser
 from app.parsing.navy_federal import NavyFederalParser
 from app.parsing.navy_federal_card import NavyFederalCardParser
+from app.parsing.netbenefits import NetBenefitsParser
 from app.parsing.venmo import VenmoParser
 from app.parsing.wells_fargo import WellsFargoParser
 
@@ -28,4 +29,5 @@ PARSERS: list[StatementParser] = [
     KrakenParser(),
     VenmoParser(),
     DayforceParser(),
+    NetBenefitsParser(),
 ]

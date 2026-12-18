@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from app import account_settings, categorize, store
+from app import account_settings, categorize, income_estimates, store
 from app.config import load_settings
 from app.models import Account, FinanceData
 from app.parsing.base import StatementParser, StatementParseError
@@ -46,6 +46,7 @@ def ingest(
     statements: dict[tuple[str, date], Path] = {}
     merged = FinanceData()
     paycheck_ids: set[str] = set()
+    contribution_ids: set[str] = set()
     reports = []
 
     for parser in parsers:
@@ -77,11 +78,17 @@ def ingest(
             # Payroll reports cover date ranges that can overlap; keep each paycheck once.
             merged.paychecks.extend(p for p in result.data.paychecks if p.id not in paycheck_ids)
             paycheck_ids.update(p.id for p in result.data.paychecks)
+            # Plan history exports overlap too; keep each contribution once.
+            merged.retirement_contributions.extend(
+                c for c in result.data.retirement_contributions if c.id not in contribution_ids
+            )
+            contribution_ids.update(c.id for c in result.data.retirement_contributions)
 
     merged.accounts = [account for _, account in accounts.values()]
     merged.balances.sort(key=lambda b: (b.account_id, b.date))
     merged.transactions.sort(key=lambda t: (t.date, t.account_id))
     merged.paychecks.sort(key=lambda p: p.pay_date)
+    merged.retirement_contributions.sort(key=lambda c: c.date)
     return merged, reports
 
 
@@ -97,13 +104,15 @@ def main() -> None:
     data, reports = ingest(args.finances_dir, folders=local.folders)
     data = account_settings.apply(data, local)
     data = categorize.categorize(data, categorize.load(settings.data_dir))
+    data = income_estimates.apply(data, income_estimates.load(settings.data_dir))
     path = store.save(data, settings.data_dir)
 
     for r in reports:
         print(f"{r.parser}: {r.files} files, {len(r.failures)} failed, {len(r.warnings)} warnings")
         for line in r.failures + r.warnings:
             print(f"  - {line}")
-    print(f"{len(data.accounts)} accounts, {len(data.transactions)} transactions, {len(data.paychecks)} paychecks -> {path}")
+    print(f"{len(data.accounts)} accounts, {len(data.transactions)} transactions, {len(data.paychecks)} paychecks, "
+          f"{len(data.retirement_contributions)} retirement contributions -> {path}")
 
 
 if __name__ == "__main__":
