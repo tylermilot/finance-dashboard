@@ -97,7 +97,7 @@ def _add_manual(data: FinanceData, settings: AccountSettings) -> FinanceData:
             if (manual.id, b.date) not in known
         ]
     balances.sort(key=lambda b: (b.account_id, b.date))
-    return FinanceData(accounts=accounts, balances=balances, transactions=data.transactions)
+    return data.model_copy(update={"accounts": accounts, "balances": balances})
 
 
 def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:
@@ -106,10 +106,13 @@ def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:
     ids = {a.id for a in data.accounts}
     remap = {old: _final_id(old, settings.merge) for old in settings.merge}
     remap = {old: new for old, new in remap.items() if new in ids}  # only merge into accounts that exist
-    return FinanceData(
-        accounts=[a for a in data.accounts if a.id not in remap],
-        balances=[b.model_copy(update={"account_id": remap.get(b.account_id, b.account_id)}) for b in data.balances],
-        transactions=[
-            t.model_copy(update={"account_id": remap.get(t.account_id, t.account_id)}) for t in data.transactions
-        ],
+    def moved(item):
+        return item.model_copy(update={"account_id": remap.get(item.account_id, item.account_id)})
+
+    return data.model_copy(
+        update={
+            "accounts": [a for a in data.accounts if a.id not in remap],
+            "balances": [moved(b) for b in data.balances],
+            "transactions": [moved(t) for t in data.transactions],
+        }
     )

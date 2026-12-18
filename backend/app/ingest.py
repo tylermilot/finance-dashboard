@@ -45,6 +45,7 @@ def ingest(
     # twice under different names would otherwise double-count its transactions.
     statements: dict[tuple[str, date], Path] = {}
     merged = FinanceData()
+    paycheck_ids: set[str] = set()
     reports = []
 
     for parser in parsers:
@@ -73,10 +74,14 @@ def ingest(
                     accounts[account.id] = (latest, account)
             merged.balances.extend(result.data.balances)
             merged.transactions.extend(result.data.transactions)
+            # Payroll reports cover date ranges that can overlap; keep each paycheck once.
+            merged.paychecks.extend(p for p in result.data.paychecks if p.id not in paycheck_ids)
+            paycheck_ids.update(p.id for p in result.data.paychecks)
 
     merged.accounts = [account for _, account in accounts.values()]
     merged.balances.sort(key=lambda b: (b.account_id, b.date))
     merged.transactions.sort(key=lambda t: (t.date, t.account_id))
+    merged.paychecks.sort(key=lambda p: p.pay_date)
     return merged, reports
 
 
@@ -97,7 +102,7 @@ def main() -> None:
         print(f"{r.parser}: {r.files} files, {len(r.failures)} failed, {len(r.warnings)} warnings")
         for line in r.failures + r.warnings:
             print(f"  - {line}")
-    print(f"{len(data.accounts)} accounts, {len(data.transactions)} transactions -> {path}")
+    print(f"{len(data.accounts)} accounts, {len(data.transactions)} transactions, {len(data.paychecks)} paychecks -> {path}")
 
 
 if __name__ == "__main__":

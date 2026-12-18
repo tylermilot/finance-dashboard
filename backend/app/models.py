@@ -58,9 +58,38 @@ class Transaction(BaseModel):
     bank_category: str | None = None
 
 
+class PayItemKind(StrEnum):
+    EARNING = "earning"
+    TAXABLE_BENEFIT = "taxable_benefit"  # taxed as income but never paid out (e.g. employer-paid life insurance)
+    PRE_TAX = "pre_tax"
+    TAX = "tax"
+    POST_TAX = "post_tax"
+
+
+class PayItem(BaseModel):
+    """One line of a paystub, for this pay period only."""
+
+    kind: PayItemKind
+    label: str
+    amount: float
+
+
+class Paycheck(BaseModel):
+    """One paystub. gross - pre_tax - tax - post_tax == net."""
+
+    id: str
+    pay_date: date
+    period_start: date
+    period_end: date
+    gross: float
+    net: float
+    items: list[PayItem] = []
+
+
 class FinanceData(BaseModel):
     """Everything parsed from statements; what the local store saves."""
 
     accounts: list[Account] = []
     balances: list[BalanceSnapshot] = []
     transactions: list[Transaction] = []
+    paychecks: list[Paycheck] = []

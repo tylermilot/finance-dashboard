@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import store
 from app.ingest import ingest
 from app.main import app
-from app.models import Account, AccountType, BalanceSnapshot, FinanceData
+from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Paycheck
 from app.parsing.base import ParseResult
 
 
@@ -67,3 +67,31 @@ def test_ingest_reads_every_configured_folder_and_only_those(tmp_path):
 
     assert [b.date.month for b in data.balances] == [1, 2]
     assert reports[0].files == 2
+
+
+class FakePayrollParser:
+    """Each .txt file lists paychecks as 'YYYY-MM-DD:net' separated by spaces."""
+
+    name = "payroll"
+    patterns = ("*.txt",)
+
+    def parse(self, path: Path) -> ParseResult:
+        paychecks = []
+        for entry in path.read_text().split():
+            day, net = entry.split(":")
+            paychecks.append(
+                Paycheck(id=entry, pay_date=date.fromisoformat(day), period_start=date.fromisoformat(day),
+                         period_end=date.fromisoformat(day), gross=float(net), net=float(net))
+            )
+        return ParseResult(FinanceData(paychecks=paychecks))
+
+
+def test_ingest_keeps_each_paycheck_once_across_overlapping_reports(tmp_path):
+    folder = tmp_path / "payroll"
+    folder.mkdir()
+    (folder / "2029-2030.txt").write_text("2029-12-15:100 2030-01-15:100")
+    (folder / "2030.txt").write_text("2030-01-15:100 2030-02-15:100")
+
+    data, _ = ingest(tmp_path, parsers=[FakePayrollParser()])
+
+    assert [p.pay_date.isoformat() for p in data.paychecks] == ["2029-12-15", "2030-01-15", "2030-02-15"]
