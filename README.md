@@ -39,6 +39,15 @@ Each parser reads `<Finances>/<parser name>/` (e.g. `chase/`, `citi/`, any subfo
 
 Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance), Fidelity investment reports (account values only), Kraken account statements, Venmo monthly statements (CSV), Dayforce payroll earning statement reports (paystubs).
 
+### Categories
+Ingest gives every transaction a category from the tree in `backend/app/categorize/taxonomy.py`
+(e.g. `Take Home > Food > Groceries`) and saves it with the data. Your own merchant rules and
+one-off choices go in `data/categories.json` (gitignored; format in `backend/app/categorize/settings.py`).
+After editing it, re-apply without re-parsing and see what still needs a category:
+```powershell
+.venv\Scripts\python -m app.categorize --top 50
+```
+
 ### Local account settings
 Anything specific to your accounts goes in `data/accounts.json` (gitignored), never in code.
 If a card is replaced or converted and gets a new number, tell ingest it is the same account (`merge`). To change the name the dashboard shows for an account, use `names`. To read a parser's statements from your own folders, use `folders` (paths relative to the Finances folder):

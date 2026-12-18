@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from app import account_settings, store
+from app import account_settings, categorize, store
 from app.config import load_settings
 from app.models import Account, FinanceData
 from app.parsing.base import StatementParser, StatementParseError
@@ -96,6 +96,7 @@ def main() -> None:
     local = account_settings.load(settings.data_dir)
     data, reports = ingest(args.finances_dir, folders=local.folders)
     data = account_settings.apply(data, local)
+    data = categorize.categorize(data, categorize.load(settings.data_dir))
     path = store.save(data, settings.data_dir)
 
     for r in reports:
