@@ -2,7 +2,7 @@
 
 from app import store
 from app.config import load_settings
-from app.models import Account, BalanceSnapshot, FinanceData
+from app.models import Account, BalanceSnapshot, FinanceData, Transaction
 
 
 class RealDataSource:
@@ -14,3 +14,6 @@ class RealDataSource:
 
     def balances(self) -> list[BalanceSnapshot]:
         return self._data.balances
+
+    def transactions(self) -> list[Transaction]:
+        return self._data.transactions
