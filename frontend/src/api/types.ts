@@ -32,3 +32,24 @@ export interface NetWorth {
   total_liabilities: number
   groups: NetWorthGroup[]
 }
+
+// Mirrors backend/app/services/spending.py
+
+export interface Amount {
+  name: string
+  amount: number
+}
+
+export interface CategorySpend extends Amount {
+  subcategories: Amount[]
+}
+
+export interface Spending {
+  period: { year: number | null; month: number | null }
+  years: number[]
+  months: Record<string, number[]>
+  total: number
+  uncategorized: number
+  categories: CategorySpend[]
+  color_order: string[]
+}

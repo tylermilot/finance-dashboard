@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.models import Account, AccountType, BalanceSnapshot
+from app.models import Account, AccountType, BalanceSnapshot, Transaction
 
 _AS_OF = date(2026, 11, 30)
 
@@ -19,6 +19,65 @@ _ACCOUNTS: list[tuple[Account, float]] = [
 ]
 
 
+_TH = "Take Home"
+# (category, description, base monthly amount spent, how much it swings month to month)
+_MONTHLY: list[tuple[str, str, float, float]] = [
+    (f"{_TH} > Home > Rent", "SAMPLE APARTMENTS RENT", 1_650.00, 0),
+    (f"{_TH} > Home > Utilities", "SAMPLE POWER CO", 95.00, 35),
+    (f"{_TH} > Home > Internet", "SAMPLE FIBER INTERNET", 70.00, 0),
+    (f"{_TH} > Food > Groceries", "SAMPLE MARKET", 420.00, 90),
+    (f"{_TH} > Food > Eating out", "SAMPLE BISTRO", 260.00, 120),
+    (f"{_TH} > Gas and car expenses", "SAMPLE FUEL", 150.00, 50),
+    (f"{_TH} > Transportation", "SAMPLE RIDESHARE", 40.00, 30),
+    (f"{_TH} > Shopping > Personal", "SAMPLE OUTFITTERS", 180.00, 140),
+    (f"{_TH} > Golf", "SAMPLE GOLF CLUB", 120.00, 100),
+    (f"{_TH} > Gym/health", "SAMPLE FITNESS", 45.00, 0),
+    (f"{_TH} > Entertainment", "SAMPLE CINEMA", 110.00, 80),
+    (f"{_TH} > Subscriptions", "SAMPLE STREAMING", 32.00, 0),
+    (f"{_TH} > Savings", "TRANSFER TO SAMPLE BROKERAGE", 600.00, 0),
+    (f"{_TH} > Loans", "SAMPLE AUTO LOAN PAYMENT", 310.00, 0),
+]
+# Occasional spending: (month number in the series, category, description, amount)
+_ONE_OFF: list[tuple[int, str, str, float]] = [
+    (3, f"{_TH} > Vacations", "SAMPLE AIRLINES", 640.00),
+    (4, f"{_TH} > Vacations", "SAMPLE BEACH HOTEL", 820.00),
+    (11, f"{_TH} > Shopping > Gifts", "SAMPLE GIFT SHOP", 380.00),
+    (14, f"{_TH} > Medical", "SAMPLE CLINIC", 145.00),
+    (16, f"{_TH} > Vacations", "SAMPLE MOUNTAIN LODGE", 1_150.00),
+    (21, f"{_TH} > Personal care", "SAMPLE BARBERSHOP", 35.00),
+    (22, f"{_TH} > Shopping > Gifts", "SAMPLE TOY STORE", 260.00),
+]
+_START = (2025, 1)
+_MONTHS = 23  # Jan 2025 through Nov 2026
+
+
+def _month(i: int) -> tuple[int, int]:
+    y, m = divmod(_START[1] - 1 + i, 12)
+    return _START[0] + y, m + 1
+
+
+def _transactions() -> list[Transaction]:
+    out = []
+    for i in range(_MONTHS):
+        year, month = _month(i)
+        for n, (category, description, base, swing) in enumerate(_MONTHLY):
+            wobble = ((i * 7 + n * 3) % 11 - 5) / 5  # deterministic, between -1 and 1
+            out.append(_txn(len(out), date(year, month, 1 + (n * 2) % 27), description, -(base + swing * wobble), category))
+        out.append(_txn(len(out), date(year, month, 15), "SAMPLE EMPLOYER PAYROLL", 2_600.00, "Income"))
+        out.append(_txn(len(out), date(year, month, 20), "SAMPLE CARD AUTOPAY", 1_200.00, "Transfer", "mock-travel-card"))
+        if i % 5 == 2:
+            out.append(_txn(len(out), date(year, month, 22), "SAMPLE MYSTERY SHOP", -48.00, None))
+    for i, category, description, amount in _ONE_OFF:
+        year, month = _month(i)
+        out.append(_txn(len(out), date(year, month, 18), description, -amount, category))
+    return out
+
+
+def _txn(n: int, day: date, description: str, amount: float, category: str | None, account: str = "mock-checking"):
+    return Transaction(id=f"mock-{n}", account_id=account, date=day, description=description,
+                       amount=round(amount, 2), category=category, category_source="rule" if category else None)
+
+
 class MockDataSource:
     def accounts(self) -> list[Account]:
         return [account for account, _ in _ACCOUNTS]
@@ -28,3 +87,6 @@ class MockDataSource:
             BalanceSnapshot(account_id=account.id, date=_AS_OF, balance=balance)
             for account, balance in _ACCOUNTS
         ]
+
+    def transactions(self) -> list[Transaction]:
+        return _transactions()
