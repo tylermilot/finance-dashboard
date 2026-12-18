@@ -46,9 +46,14 @@ If a card is replaced or converted and gets a new number, tell ingest it is the 
 {
   "merge": { "bank-cc-1111": "bank-cc-2222" },
   "names": { "bank-cc-2222": "My Travel Card" },
-  "folders": { "chase": ["Cards/Chase"] }
+  "folders": { "chase": ["Cards/Chase"] },
+  "manual": [
+    { "id": "manual-401k", "name": "401(k)", "institution": "Sample Brokerage", "type": "retirement",
+      "balances": [{ "date": "2030-01-31", "balance": 1000.00 }] }
+  ]
 }
 ```
+For an account with no statement a parser can read (for example a web page saved as an image-only PDF), add it under `manual` and type in its balance on each date you have one.
 The old card's balances and transactions move to the new id, so net worth doesn't keep its last balance.
 
 ## Frontend

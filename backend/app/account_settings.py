@@ -6,7 +6,11 @@ accounts lives here. Example:
     {
       "merge": {"bank-cc-1111": "bank-cc-2222"},
       "names": {"bank-cc-2222": "My Travel Card"},
-      "folders": {"chase": ["Cards/Chase"]}
+      "folders": {"chase": ["Cards/Chase"]},
+      "manual": [
+        {"id": "manual-401k", "name": "401(k)", "institution": "Sample Brokerage",
+         "type": "retirement", "balances": [{"date": "2030-01-31", "balance": 1000.0}]}
+      ]
     }
 
 merge: an account that continues under a new id (a card replaced or converted
@@ -18,22 +22,37 @@ name or a confusing one.
 
 folders: where each parser's statements are, relative to FINANCES_DIR. A
 parser not listed here reads FINANCES_DIR/<parser name>/.
+
+manual: accounts with no parseable statement (e.g. a screenshot of a web
+page), with balances typed in by hand. A balance on a date a parsed statement
+already covers is ignored.
 """
 
 import json
+from datetime import date
 from pathlib import Path
 
 from pydantic import BaseModel
 
-from app.models import FinanceData
+from app.models import Account, BalanceSnapshot, FinanceData
 
 FILENAME = "accounts.json"
+
+
+class ManualBalance(BaseModel):
+    date: date
+    balance: float
+
+
+class ManualAccount(Account):
+    balances: list[ManualBalance] = []
 
 
 class AccountSettings(BaseModel):
     merge: dict[str, str] = {}
     names: dict[str, str] = {}
     folders: dict[str, list[str]] = {}
+    manual: list[ManualAccount] = []
 
 
 def load(data_dir: Path) -> AccountSettings:
@@ -52,6 +71,7 @@ def _final_id(account_id: str, merge: dict[str, str]) -> str:
 
 
 def apply(data: FinanceData, settings: AccountSettings) -> FinanceData:
+    data = _add_manual(data, settings)
     data = _merge(data, settings)
     if settings.names:
         data.accounts = [
@@ -59,6 +79,25 @@ def apply(data: FinanceData, settings: AccountSettings) -> FinanceData:
             for a in data.accounts
         ]
     return data
+
+
+def _add_manual(data: FinanceData, settings: AccountSettings) -> FinanceData:
+    if not settings.manual:
+        return data
+    ids = {a.id for a in data.accounts}
+    known = {(b.account_id, b.date) for b in data.balances}
+    accounts, balances = list(data.accounts), list(data.balances)
+    for manual in settings.manual:
+        if manual.id not in ids:
+            accounts.append(Account(**manual.model_dump(exclude={"balances"})))
+            ids.add(manual.id)
+        balances += [
+            BalanceSnapshot(account_id=manual.id, date=b.date, balance=b.balance)
+            for b in manual.balances
+            if (manual.id, b.date) not in known
+        ]
+    balances.sort(key=lambda b: (b.account_id, b.date))
+    return FinanceData(accounts=accounts, balances=balances, transactions=data.transactions)
 
 
 def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:
