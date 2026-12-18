@@ -1,0 +1,34 @@
+// Mirrors backend/app/services/networth.py
+
+export type AccountType =
+  | 'checking'
+  | 'savings'
+  | 'credit_card'
+  | 'brokerage'
+  | 'retirement'
+  | 'crypto'
+  | 'loan'
+
+export interface AccountBalance {
+  id: string
+  name: string
+  institution: string
+  balance: number
+  as_of: string
+}
+
+export interface NetWorthGroup {
+  type: AccountType
+  label: string
+  is_liability: boolean
+  total: number
+  accounts: AccountBalance[]
+}
+
+export interface NetWorth {
+  as_of: string | null
+  net_worth: number
+  total_assets: number
+  total_liabilities: number
+  groups: NetWorthGroup[]
+}
