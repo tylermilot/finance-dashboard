@@ -31,6 +31,9 @@ def _statement_files(parser: StatementParser, finances_dir: Path) -> list[Path]:
 
 def ingest(finances_dir: Path, parsers: list[StatementParser] = PARSERS) -> tuple[FinanceData, list[ParserReport]]:
     accounts: dict[str, tuple[date | None, Account]] = {}
+    # A statement is identified by (account, closing date). The same statement saved
+    # twice under different names would otherwise double-count its transactions.
+    statements: dict[tuple[str, date], Path] = {}
     merged = FinanceData()
     reports = []
 
@@ -45,6 +48,12 @@ def ingest(finances_dir: Path, parsers: list[StatementParser] = PARSERS) -> tupl
             except (StatementParseError, ValueError) as exc:
                 report.failures.append(f"{rel}: {exc}")
                 continue
+            keys = [(b.account_id, b.date) for b in result.data.balances]
+            duplicate_of = next((statements[k] for k in keys if k in statements), None)
+            if duplicate_of is not None:
+                report.warnings.append(f"{rel}: skipped, same statement as {duplicate_of}")
+                continue
+            statements.update((k, rel) for k in keys)
             report.warnings.extend(f"{rel}: {w}" for w in result.warnings)
             latest = max((b.date for b in result.data.balances), default=None)
             for account in result.data.accounts:

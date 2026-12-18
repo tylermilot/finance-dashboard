@@ -44,3 +44,16 @@ def test_real_source_serves_stored_data(isolated_data_dir):
 
     body = TestClient(app).get("/api/net-worth", params={"source": "real"}).json()
     assert body["net_worth"] == 42.0
+
+
+def test_ingest_skips_the_same_statement_saved_twice(tmp_path):
+    bank = tmp_path / "Bank"
+    bank.mkdir()
+    (bank / "march.txt").write_text("2026-03-01,Checking,10")
+    (bank / "march (copy).txt").write_text("2026-03-01,Checking,10")
+
+    data, reports = ingest(tmp_path, parsers=[FakeParser()])
+
+    assert len(data.balances) == 1
+    assert len(reports[0].warnings) == 1
+    assert "skipped, same statement as" in reports[0].warnings[0]
