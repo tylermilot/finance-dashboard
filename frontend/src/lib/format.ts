@@ -1,0 +1,30 @@
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const wholeMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+
+/** $1,234.56 */
+export function formatMoney(amount: number): string {
+  return money.format(amount)
+}
+
+/** $1,235: for chart labels where cents are noise. */
+export function formatWholeMoney(amount: number): string {
+  return wholeMoney.format(amount)
+}
+
+/** 42% */
+export function formatPercent(share: number): string {
+  return `${Math.round(share * 100)}%`
+}
+
+/** "2030-01-31" -> "Jan 31, 2030", read as a calendar date (no time zone shift). */
+export function formatDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** 3 -> "Mar" */
+export function monthName(month: number): string {
+  return MONTHS[month - 1]
+}
