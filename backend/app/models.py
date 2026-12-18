@@ -54,6 +54,8 @@ class Transaction(BaseModel):
     description: str
     amount: float
     category: str | None = None
+    # The bank's own category label, when the source has one; a hint for categorizing.
+    bank_category: str | None = None
 
 
 class FinanceData(BaseModel):

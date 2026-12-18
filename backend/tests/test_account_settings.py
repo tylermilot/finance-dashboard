@@ -42,3 +42,9 @@ def test_load_reads_local_file(isolated_data_dir):
 
 def test_load_without_file_is_empty(isolated_data_dir):
     assert account_settings.load(isolated_data_dir) == AccountSettings()
+
+
+def test_names_rename_accounts_after_merging():
+    settings = AccountSettings(merge={"old": "new"}, names={"new": "Travel Card"})
+    merged = account_settings.apply(DATA, settings)
+    assert [(a.id, a.name) for a in merged.accounts] == [("new", "Travel Card")]
