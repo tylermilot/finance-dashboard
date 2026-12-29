@@ -38,3 +38,8 @@ export function periodName(p: { year: number; month: number | null }): string {
 export function formatChange(amount: number): string {
   return `${amount < 0 ? '−' : '+'}${formatMoney(Math.abs(amount))}`
 }
+
+/** "2030-03-14" -> "Mar 2030" */
+export function formatMonth(iso: string): string {
+  return `${monthName(Number(iso.slice(5, 7)))} ${iso.slice(0, 4)}`
+}

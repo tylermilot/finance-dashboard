@@ -6,6 +6,7 @@ from app.models import (
     Account, AccountType, BalanceSnapshot, ContributionBy, Paycheck, PayItem, PayItemKind, RetirementContribution,
     Transaction,
 )
+from app.subscriptions import Subscription
 
 _AS_OF = date(2026, 11, 30)
 
@@ -53,6 +54,16 @@ _ONE_OFF: list[tuple[int, str, str, float]] = [
     (16, f"{_TH} > Vacations", "SAMPLE MOUNTAIN LODGE", 1_150.00),
     (21, f"{_TH} > Health > Personal care", "SAMPLE BARBERSHOP", 35.00),
     (22, f"{_TH} > Shopping > Gifts", "SAMPLE TOY STORE", 260.00),
+    (2, f"{_TH} > Home > Internet", "SAMPLE PHONE PLAN YEARLY", 240.00),
+    (14, f"{_TH} > Home > Internet", "SAMPLE PHONE PLAN YEARLY", 264.00),
+    *((i, f"{_TH} > Entertainment > Subscriptions", "SAMPLE MUSIC", 10.99) for i in range(1, 9)),
+]
+_SUBSCRIPTIONS = [
+    Subscription(name="Streaming", match="SAMPLE STREAMING"),
+    Subscription(name="Home internet", match="SAMPLE FIBER"),
+    Subscription(name="Gym", match="SAMPLE FITNESS"),
+    Subscription(name="Phone", match="SAMPLE PHONE", every="year"),
+    Subscription(name="Music", match="SAMPLE MUSIC"),
 ]
 _START = (2025, 1)
 _MONTHS = 23  # Jan 2025 through Nov 2026
@@ -168,3 +179,6 @@ class MockDataSource:
                                    by=ContributionBy.EMPLOYER, source="EMPLOYER MATCH", amount=amount)
             for y, amount in ((2025, 3_480.00), (2026, 3_620.00))
         ]
+
+    def subscriptions(self) -> list[Subscription]:
+        return _SUBSCRIPTIONS
