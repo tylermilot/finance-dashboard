@@ -28,3 +28,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function monthName(month: number): string {
   return MONTHS[month - 1]
 }
+
+/** "Mar" for a month, "2030" for a whole year. */
+export function periodName(p: { year: number; month: number | null }): string {
+  return p.month === null ? String(p.year) : monthName(p.month)
+}
