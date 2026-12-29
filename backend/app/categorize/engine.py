@@ -1,4 +1,5 @@
 from app.categorize import builtin
+from app.categorize.investments import match_investments
 from app.categorize.settings import CategorySettings
 from app.models import FinanceData
 
@@ -22,6 +23,7 @@ def categorize(data: FinanceData, settings: CategorySettings) -> FinanceData:
             for i in p.items
         ]
         paychecks.append(p.model_copy(update={"items": items}))
+    transactions = match_investments(data.model_copy(update={"transactions": transactions}))
     return data.model_copy(update={"transactions": transactions, "paychecks": paychecks})
 
 

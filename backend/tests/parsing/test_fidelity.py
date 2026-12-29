@@ -72,3 +72,38 @@ def test_rejects_accounts_that_do_not_add_up():
 def test_rejects_non_fidelity_text():
     with pytest.raises(StatementParseError):
         parse_text("Statement of Account\nSample Checking - 123456789")
+
+
+ACTIVITY = TWO_ACCOUNTS + """Account # X00-000001
+Deposits
+Date Reference Description Amount
+01/10 Eft Funds Received Er00000001 /web $700.00
+Sample Bank ******0000
+Total Deposits $700.00
+Account # 000-000002
+Contributions
+Date Reference Description Amount
+01/06 Cash Contrib Prior Y Er00000002 /web $1,100.00
+Sample Bank ******0000
+2 of 4
+INVESTMENT REPORT
+January 1, 2030 - January 31, 2030
+Account # 000-000002
+Contributions (continued)
+Date Reference Description Amount
+01/13 Cash Contrb Curr Yr Er00000003 50.00
+Total Contributions $1,150.00
+"""
+
+
+def test_reads_money_moved_into_each_account_across_pages():
+    assert [(t.account_id, t.date, t.description, t.amount) for t in parse_text(ACTIVITY).data.transactions] == [
+        ("fidelity-brokerage-0001", date(2030, 1, 10), "Fidelity deposit", 700.0),
+        ("fidelity-retirement-0002", date(2030, 1, 6), "Fidelity contribution", 1100.0),
+        ("fidelity-retirement-0002", date(2030, 1, 13), "Fidelity contribution", 50.0),
+    ]
+
+
+def test_rejects_contributions_that_do_not_add_up():
+    with pytest.raises(StatementParseError, match="contributions"):
+        parse_text(ACTIVITY.replace("Total Contributions $1,150.00", "Total Contributions $1,200.00"))

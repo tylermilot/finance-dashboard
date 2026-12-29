@@ -7,7 +7,7 @@ import { formatMoney, formatPercent, formatWholeMoney } from '../lib/format'
 
 const W = 1000
 const LEFT = 120 // room for the first column's labels
-const RIGHT = 190 // room for the last column's labels
+const RIGHT = 215 // room for the last column's labels
 const NODE = 14
 const GAP = 10 // between nodes in a column
 const LEAF_GAP = 3 // in the last column, where nodes are many and small
