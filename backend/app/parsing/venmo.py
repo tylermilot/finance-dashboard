@@ -1,4 +1,4 @@
-"""Venmo monthly statements (VenmoStatement_<Mon>_<YYYY>.csv).
+"""Venmo monthly statements (VenmoStatement_<Mon or Month>_<YYYY>.csv).
 
     Account Statement - (@handle)
     Account Activity
@@ -7,11 +7,16 @@
     ,1,2030-01-05T12:00:00,Payment,Complete,Dinner,Jane Sample,Sam Example,- $5.00,...,,,,,...
     ,2,2030-01-06T12:00:00,Payment,Complete,Rent,Sam Example,Jane Sample,+ $20.00,...,,Venmo balance,,,...
     ,3,2030-01-07T12:00:00,Payment,Complete,Gift,Jane Sample,Sam Example,- $9.00,...,Visa *0000,,,,...
-    ,,,,,,,,,...,,,,$25.00,...
+    ,4,2030-01-08T12:00:00,Charge,Complete,Tickets,Sam Example,Jane Sample,- $6.00,...,Venmo balance,,,...
+    ,5,2030-01-09T12:00:00,Standard Transfer,Issued,,,,- $8.00,...,,SAMPLE BANK *0000,,...
+    ,6,2030-01-10T12:00:00,Add Funds,Complete,,,,+ $3.00,...,SAMPLE BANK *0000,,,...
+    ,,,,,,,,,...,,,,$14.00,...
 
+On a charge, From is whoever asked for the money, so the two names swap roles.
 Only payments that move the Venmo balance are transactions here. One paid
 with an outside funding source (a card or bank) never touches the balance;
-that money shows up on the card or bank statement instead. Balance-moving
+that money shows up on the card or bank statement instead. Moving money to or
+from your bank always changes the balance. Balance-moving
 rows must take Beginning Balance to Ending Balance.
 """
 
@@ -27,11 +32,31 @@ from app.parsing.base import ParseResult, StatementParseError, parse_money, tran
 INSTITUTION = "Venmo"
 ACCOUNT_ID = "venmo"
 _BALANCE = ("", "Venmo balance")
-_FILE_MONTH = re.compile(r"VenmoStatement_([A-Za-z]{3})_(\d{4})", re.I)
+_FILE_MONTH = re.compile(r"VenmoStatement_([A-Za-z]{3})[a-z]*_(\d{4})", re.I)
 
 
 def _money(text: str) -> float:
     return parse_money(text.replace("$", "").replace(" ", "").replace("+", ""))
+
+
+def _is_bank_transfer(row: dict[str, str]) -> bool:
+    return row.get("Type", "") == "Add Funds" or row.get("Type", "").endswith("Transfer")
+
+
+def _moves_balance(row: dict[str, str]) -> bool:
+    if _is_bank_transfer(row):
+        return row.get("Status") in ("Complete", "Issued")
+    return row.get("Status") == "Complete" and row.get("Funding Source", "") in _BALANCE
+
+
+def _description(row: dict[str, str], amount: float) -> str:
+    if _is_bank_transfer(row):
+        return f"Venmo transfer {'to' if amount < 0 else 'from'} bank"
+    # On a payment the money goes From -> To; on a charge it goes To -> From.
+    sender, receiver = (row["To"], row["From"]) if row.get("Type") == "Charge" else (row["From"], row["To"])
+    counterparty = receiver if amount < 0 else sender
+    note = row.get("Note", "").strip()
+    return f"Venmo {counterparty}: {note}" if note else f"Venmo {counterparty}"
 
 
 def parse_rows(rows: list[list[str]], closing: date) -> ParseResult:
@@ -47,13 +72,10 @@ def parse_rows(rows: list[list[str]], closing: date) -> ParseResult:
 
     rows_out = []
     for r in records:
-        if not r.get("ID") or r.get("Status") != "Complete" or r.get("Funding Source", "") not in _BALANCE:
+        if not r.get("ID") or not _moves_balance(r):
             continue
         amount = _money(r["Amount (total)"])
-        counterparty = r["To"] if amount < 0 else r["From"]  # the other side of the payment
-        note = r.get("Note", "").strip()
-        description = f"Venmo {counterparty}: {note}" if note else f"Venmo {counterparty}"
-        rows_out.append((datetime.fromisoformat(r["Datetime"]).date(), description, amount))
+        rows_out.append((datetime.fromisoformat(r["Datetime"]).date(), _description(r, amount), amount))
 
     begin_balance, end_balance = _money(begin), _money(end)
     moved = round(sum(amount for _, _, amount in rows_out), 2)

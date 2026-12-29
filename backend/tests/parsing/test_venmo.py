@@ -19,7 +19,7 @@ def row(**cells: str) -> list[str]:
     return [cells.get(col.replace(" ", "_").replace("(", "").replace(")", ""), "") for col in HEADER]
 
 
-def statement(end_balance: str = "$25.00") -> list[list[str]]:
+def statement(end_balance: str = "$25.00", extra: tuple[list[str], ...] = ()) -> list[list[str]]:
     lines = [
         ["Account Statement - (@jane-sample)"],
         ["Account Activity"],
@@ -31,6 +31,7 @@ def statement(end_balance: str = "$25.00") -> list[list[str]]:
             From="Sam Example", To="Jane Sample", Amount_total="+ $20.00", Destination="Venmo balance"),
         row(ID="3", Datetime="2030-01-07T12:00:00", Status="Complete", Note="Gift",
             From="Jane Sample", To="Sam Example", Amount_total="- $9.00", Funding_Source="Visa *0000"),
+        *extra,
         row(Ending_Balance=end_balance),
     ]
     # Round-trip through CSV like the real file.
@@ -55,6 +56,34 @@ def test_card_funded_payment_is_left_to_the_card_statement():
     assert not any("Gift" in d for d in descriptions)
 
 
+def test_charges_name_the_other_person():
+    extra = (
+        row(ID="4", Datetime="2030-01-08T12:00:00", Type="Charge", Status="Complete", Note="Tickets",
+            From="Sam Example", To="Jane Sample", Amount_total="- $6.00", Funding_Source="Venmo balance"),
+        row(ID="5", Datetime="2030-01-09T12:00:00", Type="Charge", Status="Complete", Note="Snacks",
+            From="Jane Sample", To="Sam Example", Amount_total="+ $4.00", Destination="Venmo balance"),
+    )
+    transactions = parse_rows(statement("$23.00", extra), closing=date(2030, 1, 31)).data.transactions
+    assert [(t.description, t.amount) for t in transactions[2:]] == [
+        ("Venmo Sam Example: Tickets", -6.00),
+        ("Venmo Sam Example: Snacks", 4.00),
+    ]
+
+
+def test_moving_money_to_and_from_the_bank_changes_the_balance():
+    extra = (
+        row(ID="4", Datetime="2030-01-08T12:00:00", Type="Standard Transfer", Status="Issued",
+            Amount_total="- $8.00", Destination="SAMPLE BANK *0000"),
+        row(ID="5", Datetime="2030-01-09T12:00:00", Type="Add Funds", Status="Complete",
+            Amount_total="+ $3.00", Funding_Source="SAMPLE BANK *0000"),
+    )
+    transactions = parse_rows(statement("$20.00", extra), closing=date(2030, 1, 31)).data.transactions
+    assert [(t.description, t.amount) for t in transactions[2:]] == [
+        ("Venmo transfer to bank", -8.00),
+        ("Venmo transfer from bank", 3.00),
+    ]
+
+
 def test_rejects_rows_that_do_not_match_the_balance():
     with pytest.raises(StatementParseError, match="balance moved"):
         parse_rows(statement(end_balance="$99.00"), closing=date(2030, 1, 31))
@@ -62,6 +91,7 @@ def test_rejects_rows_that_do_not_match_the_balance():
 
 def test_closing_date_is_month_end_or_today_for_the_current_month():
     assert closing_date(Path("VenmoStatement_Feb_2030.csv"), today=date(2030, 6, 1)) == date(2030, 2, 28)
+    assert closing_date(Path("VenmoStatement_February_2030.csv"), today=date(2030, 6, 1)) == date(2030, 2, 28)
     assert closing_date(Path("VenmoStatement_Jun_2030.csv"), today=date(2030, 6, 10)) == date(2030, 6, 10)
 
 
