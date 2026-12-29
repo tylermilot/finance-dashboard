@@ -29,6 +29,7 @@ _TREE: dict[str, dict] = {
         "Entertainment": {"Golf": {}, "Subscriptions": {}, "Movies": {}, "Video games": {}, "Gambling": {}},
         "Fees and interest": {},
         "Savings": {},
+        "Investments": {"Retirement investments": {}, "Stock investments": {}, "Crypto investments": {}},
     },
     TRANSFER: {},
 }

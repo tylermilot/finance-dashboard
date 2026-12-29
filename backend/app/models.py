@@ -55,7 +55,7 @@ class Transaction(BaseModel):
     amount: float
     # A path from app.categorize.taxonomy, e.g. "Take Home > Food > Groceries".
     category: str | None = None
-    # How category was chosen: manual, rule, builtin or hint (see app.categorize).
+    # How category was chosen: manual, rule, builtin, hint or matched (see app.categorize).
     category_source: str | None = None
     # The bank's own category label, when the source has one; a hint for categorizing.
     bank_category: str | None = None

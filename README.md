@@ -37,7 +37,7 @@ Re-run it after adding new statements. Then flip the dashboard switch to **Real 
 
 Each parser reads `<Finances>/<parser name>/` (e.g. `chase/`, `citi/`, any subfolders) unless `folders` below points it elsewhere. Parser names: `navy_federal`, `marcus`, `chase`, `capital_one`, `wells_fargo`, `bilt`, `citi`, `cfna`, `navy_federal_card`, `fidelity`, `kraken`, `venmo`, `dayforce`.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance), Fidelity investment reports (account values only), Kraken account statements, Venmo monthly statements (CSV), Dayforce payroll earning statement reports (paystubs), ADP W-2s.
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance), Fidelity investment reports (account values, deposits and contributions), Kraken account statements, Venmo monthly statements (CSV), Dayforce payroll earning statement reports (paystubs), ADP W-2s.
 
 ### Categories
 Ingest gives every transaction a category from the tree in `backend/app/categorize/taxonomy.py`
@@ -59,6 +59,12 @@ A W-2 is better than a salary: put ADP W-2 PDFs (with the earnings summary) in t
 `deposits` only decide how it splits between paydays.
 
 Bonuses without a paystub go in `bonuses` in the same file, before tax and as deposited.
+
+### Investments
+Money you move from a bank account into an investment account is sorted by where it landed, by matching it to
+the deposit on the investment account's own statement: `Retirement investments` for an IRA, `Stock investments`
+for a brokerage account, `Crypto investments` for a crypto account. Give your broker's transfers a rule with the
+category `Take Home > Investments` to cover the time before that statement is out.
 
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the

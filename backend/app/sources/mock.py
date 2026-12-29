@@ -39,7 +39,8 @@ _MONTHLY: list[tuple[str, str, float, float]] = [
     (f"{_TH} > Entertainment", "SAMPLE CONCERT HALL", 70.00, 60),
     (f"{_TH} > Entertainment > Video games", "SAMPLE GAME STORE", 25.00, 25),
     (f"{_TH} > Entertainment > Subscriptions", "SAMPLE STREAMING", 32.00, 0),
-    (f"{_TH} > Savings", "TRANSFER TO SAMPLE BROKERAGE", 600.00, 0),
+    (f"{_TH} > Investments > Retirement investments", "TRANSFER TO SAMPLE IRA", 350.00, 0),
+    (f"{_TH} > Investments > Stock investments", "TRANSFER TO SAMPLE BROKERAGE", 250.00, 0),
     (f"{_TH} > Loans", "SAMPLE AUTO LOAN PAYMENT", 310.00, 0),
     (f"{_TH} > Loans > Student loans", "SAMPLE STUDENT LOAN SERVICER", 180.00, 0),
 ]
