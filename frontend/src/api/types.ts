@@ -77,3 +77,25 @@ export interface Flow {
   nodes: FlowNode[]
   links: FlowLink[]
 }
+
+// Mirrors backend/app/services/earnings.py
+
+export interface EarningsPeriod {
+  year: number
+  month: number | null
+  regular: number
+  bonus: number
+  employer_match: number
+  /** regular + bonus */
+  gross: number
+  take_home: number
+  /** Part of gross that comes from salary estimates rather than paystubs. */
+  estimated: number
+}
+
+export interface Earnings {
+  year: number | null
+  years: number[]
+  periods: EarningsPeriod[]
+  total: EarningsPeriod | null
+}

@@ -138,6 +138,7 @@ h1, h2 { margin: 0; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); padding: 8px 10px; font-size: 0.85rem; white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.viz-tooltip.flip { transform: translate(calc(-100% - 12px), -50%); }
 .tip-list { list-style: none; margin: 6px 0 0; padding: 0; color: var(--muted); }
 
 .pie-layout { display: flex; flex-wrap: wrap; align-items: center; gap: 28px; }
@@ -173,3 +174,22 @@ h1, h2 { margin: 0; }
 }
 .sankey-labels .label-strong { font-weight: 600; }
 .sankey-labels .label-muted { fill: var(--muted); }
+
+.chart-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; padding: 0; font-size: 0.85rem; color: var(--muted); }
+.line-key { display: inline-block; width: 16px; height: 3px; border-radius: 1px; background: var(--text); vertical-align: 3px; }
+.hatch-key {
+  display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px;
+  background: repeating-linear-gradient(45deg, var(--surface) 0 2px, var(--series-1) 2px 5px);
+}
+.bars { width: 100%; height: auto; display: block; }
+.bars text { font-variant-numeric: tabular-nums; }
+.bars .tick { font-size: 13px; fill: var(--muted); }
+.bars .bar-total { font-size: 13px; font-weight: 600; fill: var(--text); }
+.bars .gridline { stroke: var(--border); stroke-width: 1px; }
+.bars .axis { stroke: var(--muted); stroke-width: 1px; }
+.bars .hatch-line { stroke: var(--surface); stroke-width: 4px; opacity: 0.55; }
+.bars .marker { stroke: var(--text); stroke-width: 3px; }
+.bars .marker-ring { stroke: var(--surface); stroke-width: 7px; }
+.bars .hit { fill: transparent; }
+.bars .hit:hover { fill: var(--text); fill-opacity: 0.05; }
+.table-scroll { overflow-x: auto; }

@@ -1,10 +1,11 @@
 import { SourceToggle } from './components/SourceToggle'
 import { DataSourceProvider } from './context/DataSourceContext'
+import { EarningsPanel } from './panels/EarningsPanel'
 import { NetWorthPanel } from './panels/NetWorthPanel'
 import { SpendingPanel } from './panels/SpendingPanel'
 
 // New panels: create one in src/panels and add it to this list.
-const PANELS = [NetWorthPanel, SpendingPanel]
+const PANELS = [NetWorthPanel, EarningsPanel, SpendingPanel]
 
 export default function App() {
   return (
