@@ -67,6 +67,14 @@ def test_small_charges_and_same_day_fees_do_not_set_the_price():
     assert (got.current[0].price, got.current[0].charges) == (25.0, 2)
 
 
+def test_shared_with_a_payment_no_statement_shows():
+    club = Subscription(name="Club", match="CLUB", every="year", share=20,
+                        payments=[{"date": "2030-05-01", "amount": 20}])
+    got = compute([charge("2028-04-10", "CLUB", 15.0), charge("2029-04-10", "CLUB", 40.0)], club).current[0]
+    assert (got.price, got.shared, got.paid, got.charges) == (20.0, True, 55.0, 3)
+    assert (got.next_due, got.awaiting_statement) == (date(2031, 5, 1), False)
+
+
 def test_possible_and_not_found():
     days = ["2030-10-10", "2030-11-10", "2030-12-10"]
     got = compute(

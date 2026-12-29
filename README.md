@@ -74,7 +74,7 @@ them as dots, since the path between them is unknown.
 List your subscriptions in `data/subscriptions.json` (gitignored; format in `backend/app/subscriptions.py`): a name,
 the text to look for in the statement, and `"every": "year"` for yearly ones. The panel works out the price, the next
 charge and what has ended. Charges that repeat monthly and aren't on the list show up as possible subscriptions.
-Edits show after a page refresh.
+Split one with a friend? Set `share` to your part. Edits show after a page refresh.
 
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the

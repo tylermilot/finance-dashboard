@@ -22,6 +22,8 @@ from app.subscriptions import Subscription
 _GRACE = {"month": 15, "year": 45}
 # A longer silence than this splits the history into separate periods.
 _NEW_PERIOD = {"month": 125, "year": 550}
+# The account of payments typed in by hand; no real account has this id.
+_BY_HAND = ""
 # Regular payments that are not subscriptions.
 _NOT_SUBSCRIPTIONS = (
     "Take Home > Loans", "Take Home > Investments", "Take Home > Savings", "Take Home > Home > Rent",
@@ -37,8 +39,9 @@ class Span(BaseModel):
 class SubscriptionStatus(BaseModel):
     name: str
     every: Literal["month", "year"]
-    # The latest charge.
+    # The latest charge, or your part of it when shared.
     price: float
+    shared: bool
     per_month: float
     paid: float
     charges: int
@@ -82,8 +85,18 @@ def _periods(days: list[date], every: str) -> list[Span]:
     return spans
 
 
+def _yours(sub: Subscription, charges: list[Transaction]) -> list[Transaction]:
+    """Each charge cut to your share, plus the payments typed in by hand, oldest first."""
+    if sub.share is not None:
+        charges = [t.model_copy(update={"amount": max(t.amount, -sub.share)}) for t in charges]
+    by_hand = [
+        Transaction(id=f"by-hand-{i}", account_id=_BY_HAND, date=p.date, description=sub.name, amount=-p.amount)
+        for i, p in enumerate(sub.payments)
+    ]
+    return sorted([*charges, *by_hand], key=lambda t: t.date)
+
+
 def _status(sub: Subscription, charges: list[Transaction], known_until: dict[str, date], today: date) -> SubscriptionStatus:
-    charges = sorted(charges, key=lambda t: t.date)
     last_day = charges[-1].date
     latest = [t for t in charges if t.date == last_day]
     due = _next_due(last_day, sub.every)
@@ -95,6 +108,7 @@ def _status(sub: Subscription, charges: list[Transaction], known_until: dict[str
         name=sub.name,
         every=sub.every,
         price=round(price, 2),
+        shared=sub.share is not None,
         per_month=round(price / 12 if sub.every == "year" else price, 2),
         paid=round(-sum(t.amount for t in charges), 2),
         charges=len(charges),
@@ -134,6 +148,8 @@ def compute_subscriptions(source: DataSource, today: date | None = None) -> Subs
     for item in [*transactions, *source.balances()]:
         known_until[item.account_id] = max(item.date, known_until.get(item.account_id, item.date))
 
+    known_until[_BY_HAND] = max(known_until.values(), default=today)
+
     # The first subscription on the list that matches a charge gets it.
     subs = source.subscriptions()
     charges: dict[int, list[Transaction]] = defaultdict(list)
@@ -142,7 +158,8 @@ def compute_subscriptions(source: DataSource, today: date | None = None) -> Subs
         i = next((i for i, s in enumerate(subs) if s.is_charge(t)), None)
         (rest if i is None else charges[i]).append(t)
 
-    found = [_status(s, charges[i], known_until, today) for i, s in enumerate(subs) if charges[i]]
+    yours = [_yours(s, charges[i]) for i, s in enumerate(subs)]
+    found = [_status(s, paid, known_until, today) for s, paid in zip(subs, yours) if paid]
     current = sorted((s for s in found if s.current), key=lambda s: -s.per_month)
     per_year = sum(s.price * (1 if s.every == "year" else 12) for s in current)
     return Subscriptions(
@@ -150,6 +167,6 @@ def compute_subscriptions(source: DataSource, today: date | None = None) -> Subs
         per_year=round(per_year, 2),
         current=current,
         previous=sorted((s for s in found if not s.current), key=lambda s: s.periods[-1].last, reverse=True),
-        not_found=[s.name for i, s in enumerate(subs) if not charges[i]],
+        not_found=[s.name for s, paid in zip(subs, yours) if not paid],
         possible=_possible(rest, known_until),
     )

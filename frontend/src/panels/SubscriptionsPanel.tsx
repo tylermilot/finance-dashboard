@@ -42,6 +42,7 @@ function Price({ sub }: { sub: Subscription }) {
     <>
       {formatMoney(sub.price)}
       <span className="muted"> / {sub.every}</span>
+      {sub.shared && <div className="muted small">your share</div>}
     </>
   )
 }

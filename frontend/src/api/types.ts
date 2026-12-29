@@ -141,8 +141,9 @@ export interface Investments {
 export interface Subscription {
   name: string
   every: 'month' | 'year'
-  /** The latest charge. */
+  /** The latest charge, or your part of it when shared. */
   price: number
+  shared: boolean
   per_month: number
   paid: number
   charges: number
