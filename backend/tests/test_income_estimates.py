@@ -1,7 +1,7 @@
 from datetime import date
 
 from app.income_estimates import IncomeSettings, Salary, apply
-from app.models import ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind, RetirementContribution, Transaction
+from app.models import W2, ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind, RetirementContribution, Transaction
 
 
 def stub(day: date) -> Paycheck:
@@ -63,3 +63,39 @@ def test_actual_retirement_contributions_replace_the_estimated_share():
     assert items["Retirement"] == 120.0 and items["Taxes > Federal"] == 130.0  # 250 deducted, 120 of it retirement
     assert "Retirement" not in {i.category for i in jan31.items}  # nothing contributed that half-month
     assert {i.category: i.amount for i in jan31.items}["Taxes > Federal"] == 250.0
+
+
+W2_2029 = W2(year=2029, gross=10_000.0, federal=1000.0, state=400.0, social_security=620.0, medicare=145.0,
+             health_insurance=100.0, retirement_pre_tax=100.0, retirement_roth=235.0)
+
+
+def test_w2_year_adds_up_exactly_and_is_split_by_deposits():
+    deposits = [deposit(1, date(2029, 11, 28), 1800.0), deposit(2, date(2029, 12, 13), 1800.0),
+                deposit(3, date(2029, 12, 27), 300.0), deposit(4, date(2029, 12, 28), 2100.0)]
+    contributions = [RetirementContribution(id="c", account_id="plan", date=date(2029, 12, 13), by=ContributionBy.YOU,
+                                            source="ROTH", amount=335.0)]
+    data = FinanceData(paychecks=DATA.paychecks, transactions=deposits, retirement_contributions=contributions, w2s=[W2_2029])
+    settings = IncomeSettings(salaries=[Salary(start=date(2029, 11, 1), end=date(2030, 1, 15), annual_gross=24_000,
+                                               deposits="PaidFromSampleEmployer")])
+    out = apply(data, settings, today=date(2031, 1, 1))
+    w2 = [p for p in out.paychecks if p.from_w2]
+    # No deposit in the first half of November, so no paycheck then.
+    assert [p.pay_date for p in w2] == [date(2029, 11, 30), date(2029, 12, 15), date(2029, 12, 31)]
+    assert round(sum(p.gross for p in w2), 2) == 10_000.0 and round(sum(p.net for p in w2), 2) == 7400.0
+    assert w2[2].net == 2960.0  # 2400 of 6000 deposited, across two deposits
+    totals = {}
+    for p in w2:
+        assert round(p.gross - sum(i.amount for i in p.items[1:]), 2) == p.net
+        for i in p.items:
+            totals[i.category] = round(totals.get(i.category, 0) + i.amount, 2)
+    assert totals["Taxes > Federal"] == 1000.0 and totals["Retirement"] == 335.0
+    assert [any(i.category == "Retirement" for i in p.items) for p in w2] == [False, True, False]
+    # The salary still covers the year without a W-2.
+    assert [p.pay_date for p in out.paychecks if p.estimated and not p.from_w2] == [date(2030, 1, 15)]
+
+
+def test_paystubs_win_over_a_w2_and_a_w2_needs_no_salary():
+    same_year = DATA.model_copy(update={"w2s": [W2_2029.model_copy(update={"year": 2030})]})
+    assert not [p for p in apply(same_year, IncomeSettings()).paychecks if p.from_w2]
+    alone = apply(FinanceData(w2s=[W2_2029]), IncomeSettings()).paychecks
+    assert len(alone) == 24 and round(sum(p.gross for p in alone), 2) == 10_000.0

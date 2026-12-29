@@ -17,7 +17,13 @@ half-month are the take-home pay. Otherwise, or when the deposit is far from
 what the salary would leave (a deposit split across accounts), take-home pay
 is gross pay times your real paystubs' take-home share.
 
-Deductions (gross minus take-home) are split into taxes, retirement and the
+A year with a W-2 and no paystubs uses the W-2 instead: gross pay, each tax,
+health insurance and retirement add up to it exactly. The salary then only
+says which months you worked, and "deposits" how the year splits between
+paydays, so it should match every paycheck deposit, in any account. Those
+paychecks are also marked from_w2=True.
+
+Otherwise, deductions (gross minus take-home) are split into taxes, retirement and the
 rest in the same shares as your real paystubs. When the data has your own
 workplace retirement contributions (e.g. a NetBenefits history), Retirement is
 what you actually contributed in that half-month instead, and the rest of the
@@ -34,7 +40,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from app.models import ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind
+from app.models import W2, ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind
 
 FILENAME = "income.json"
 _SKIP = (PayItemKind.EARNING, PayItemKind.TAXABLE_BENEFIT)
@@ -115,6 +121,55 @@ def _deduction_items(gross: float, net: float, shares, contributed: float | None
     return [PayItem(kind=k, label=f"Estimated {c or 'deduction'}", amount=round(a, 2), category=c) for k, c, a in parts]
 
 
+def _split(total: float, weights: list[float]) -> list[float]:
+    """total shared out by weight, in whole cents that add up to it exactly."""
+    whole, out, seen, given = sum(weights), [], 0.0, 0.0
+    for w in weights:
+        seen += w
+        upto = round(total * seen / whole, 2)
+        out.append(round(upto - given, 2))
+        given = upto
+    return out
+
+
+def _w2_paychecks(w2s: list[W2], days: list[date], deposits, yours) -> list[Paycheck]:
+    """One year's paychecks, adding up to its W-2s."""
+    if any(deposits.get(_half(d), 0.0) > 0 for d in days):
+        days = [d for d in days if deposits.get(_half(d), 0.0) > 0]
+        weights = [deposits[_half(d)] for d in days]
+    else:
+        weights = [1.0] * len(days)
+    contributed = [yours.get(_half(d), 0.0) for d in days]
+    if sum(contributed) <= 0:
+        contributed = weights
+
+    lines = [
+        ("Federal", PayItemKind.TAX, "Taxes > Federal", "federal", weights),
+        ("State", PayItemKind.TAX, "Taxes > State", "state", weights),
+        ("Social Security", PayItemKind.TAX, "Taxes > Social Security", "social_security", weights),
+        ("Medicare", PayItemKind.TAX, "Taxes > Medicare", "medicare", weights),
+        ("Health insurance", PayItemKind.PRE_TAX, "Health Insurance", "health_insurance", weights),
+        ("Retirement (pre-tax)", PayItemKind.PRE_TAX, RETIREMENT, "retirement_pre_tax", contributed),
+        ("Retirement (Roth)", PayItemKind.POST_TAX, RETIREMENT, "retirement_roth", contributed),
+    ]
+    items: list[list[PayItem]] = [[] for _ in days]
+    deducted = 0.0
+    for label, kind, category, name, by in lines:
+        total = sum(getattr(w, name) for w in w2s)
+        deducted += total
+        for out, amount in zip(items, _split(total, by)):
+            if amount > 0:
+                out.append(PayItem(kind=kind, label=f"W-2 {label}", amount=amount, category=category))
+    paychecks = []
+    for d, net, taken in zip(days, _split(sum(w.gross for w in w2s) - deducted, weights), items):
+        gross = round(net + sum(i.amount for i in taken), 2)
+        earning = PayItem(kind=PayItemKind.EARNING, label="W-2 gross pay", amount=gross, category="Income")
+        paychecks.append(Paycheck(id=f"estimate-{d.isoformat()}", pay_date=d,
+                                  period_start=date(d.year, d.month, 1 if d.day <= 15 else 16), period_end=d,
+                                  gross=gross, net=net, items=[earning, *taken], estimated=True, from_w2=True))
+    return paychecks
+
+
 def apply(data: FinanceData, settings: IncomeSettings, today: date | None = None) -> FinanceData:
     """Replace any earlier estimates with fresh ones. Run after categorizing (shares use paystub categories)."""
     today = today or date.today()
@@ -127,10 +182,21 @@ def apply(data: FinanceData, settings: IncomeSettings, today: date | None = None
         if c.by is ContributionBy.YOU:
             yours[_half(c.date)] += c.amount
     estimates = []
+    # Paystubs win over a W-2: they already say what happened on each payday.
+    stub_years = {p.pay_date.year for p in real}
+    w2_years = {w.year for w in data.w2s} - stub_years
+    for year in sorted(w2_years):
+        first, last = date(year, 1, 1), date(year, 12, 31)
+        days = sorted({d for s in settings.salaries for d in _pay_dates(max(s.start, first), min(s.end, last))})
+        paid: dict[tuple[int, int, int], float] = {}
+        for pattern in {s.deposits for s in settings.salaries if s.deposits and s.start <= last and s.end >= first}:
+            for half, amount in _deposits(data, pattern).items():
+                paid[half] = paid.get(half, 0.0) + amount
+        estimates += _w2_paychecks([w for w in data.w2s if w.year == year], days or list(_pay_dates(first, last)), paid, yours)
     for s in settings.salaries:
         deposits = _deposits(data, s.deposits) if s.deposits else {}
         for d in _pay_dates(s.start, min(s.end, today)):
-            if _half(d) in covered:
+            if _half(d) in covered or d.year in w2_years:
                 continue
             gross = s.annual_gross / 24
             net = gross * (1 - deducted)

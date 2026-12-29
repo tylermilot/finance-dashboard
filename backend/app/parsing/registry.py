@@ -12,6 +12,7 @@ from app.parsing.navy_federal import NavyFederalParser
 from app.parsing.navy_federal_card import NavyFederalCardParser
 from app.parsing.netbenefits import NetBenefitsParser
 from app.parsing.venmo import VenmoParser
+from app.parsing.w2 import W2Parser
 from app.parsing.wells_fargo import WellsFargoParser
 
 # New institution: write a parser module and add it here.
@@ -30,4 +31,5 @@ PARSERS: list[StatementParser] = [
     VenmoParser(),
     DayforceParser(),
     NetBenefitsParser(),
+    W2Parser(),
 ]

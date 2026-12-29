@@ -61,6 +61,9 @@ export function EarningsChart({ periods }: { periods: EarningsPeriod[] }) {
       <div>
         Take-home {formatMoney(p.take_home)} ({formatPercent(p.gross > 0 ? p.take_home / p.gross : 0)} of gross pay)
       </div>
+      {p.from_w2 > 0 && (
+        <div className="muted">{p.month === null ? 'From your W-2' : 'W-2 total, split by paycheck deposits'}</div>
+      )}
       {p.estimated > 0 && <div className="muted">Includes {formatMoney(p.estimated)} estimated from salary</div>}
     </>
   )
