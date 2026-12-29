@@ -44,14 +44,20 @@ def test_gain_is_value_less_money_put_in_as_of_the_same_day():
     assert (got.value, got.put_in, got.gain) == (1335.0, 1100.0, 230.0)
 
 
-def test_history_needs_a_few_balances():
-    by = {a.id: a for a in compute_investments(RealDataSource(DATA)).accounts}
-    assert [(p.value, p.put_in) for p in by["stocks"].history] == [(100.0, 100.0), (90.0, 100.0), (330.0, 300.0)]
-    assert by["plan"].history == []
+def test_series_for_each_account_and_for_all_together():
+    got = compute_investments(RealDataSource(DATA))
+    by = {a.id: a for a in got.accounts}
+    pairs = lambda series: [(p.date.month, p.amount) for p in series]
+    assert pairs(by["stocks"].values) == [(1, 100.0), (2, 90.0), (3, 330.0)]
+    assert pairs(by["stocks"].put_in_history) == [(1, 100.0), (3, 300.0)]
+    assert pairs(by["plan"].put_in_history) == [(2, 800.0)]  # both contributions landed on one day
+    assert by["unknown"].values == [] == by["unknown"].put_in_history
+    assert pairs(got.put_in_history) == [(1, 100.0), (2, 900.0), (3, 1100.0)]
+    assert pairs(got.values) == [(3, 1330.0)]
 
 
 def test_mock_data_has_a_known_gain_for_every_account():
     from app.sources.mock import MockDataSource
     got = compute_investments(MockDataSource())
     assert len(got.accounts) == 4 and all(a.gain is not None for a in got.accounts)
-    assert sum(len(a.history) > 12 for a in got.accounts) == 2
+    assert sum(len(a.values) > 12 for a in got.accounts) == 2

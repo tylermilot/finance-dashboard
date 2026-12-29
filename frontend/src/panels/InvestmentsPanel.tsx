@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 import type { InvestmentAccount, Investments } from '../api/types'
 import { useApi } from '../api/useApi'
 import { InvestmentChart } from '../charts/InvestmentChart'
@@ -6,6 +8,8 @@ import { formatChange, formatDate, formatMoney, formatPercent } from '../lib/for
 
 export function InvestmentsPanel() {
   const state = useApi<Investments>('/api/investments')
+  // The account whose graph is shown; none means all of them together.
+  const [selected, setSelected] = useState<string | null>(null)
 
   return (
     <Panel title="Investments" state={state}>
@@ -26,8 +30,12 @@ export function InvestmentsPanel() {
                 <dd><Gain gain={data.gain} putIn={data.put_in} /></dd>
               </dl>
             </div>
-            <AccountsTable accounts={data.accounts} />
-            <History accounts={data.accounts.filter((a) => a.history.length > 0)} />
+            <AccountsTable
+              accounts={data.accounts}
+              selected={selected}
+              onSelect={(id) => setSelected(id === selected ? null : id)}
+            />
+            <Graph data={data} selected={data.accounts.find((a) => a.id === selected)} onClear={() => setSelected(null)} />
           </>
         )
       }
@@ -44,10 +52,16 @@ function Gain({ gain, putIn }: { gain: number; putIn: number }) {
   )
 }
 
-function AccountsTable({ accounts }: { accounts: InvestmentAccount[] }) {
+interface TableProps {
+  accounts: InvestmentAccount[]
+  selected: string | null
+  onSelect: (id: string) => void
+}
+
+function AccountsTable({ accounts, selected, onSelect }: TableProps) {
   return (
     <div className="table-scroll">
-      <table className="spend-table">
+      <table className="spend-table pick-table">
         <thead>
           <tr>
             <th scope="col">Account</th>
@@ -58,9 +72,10 @@ function AccountsTable({ accounts }: { accounts: InvestmentAccount[] }) {
         </thead>
         <tbody>
           {accounts.map((a) => (
-            <tr key={a.id}>
+            // The button makes the row reachable by keyboard; its click bubbles up to the row.
+            <tr key={a.id} className={a.id === selected ? 'picked' : ''} onClick={() => onSelect(a.id)}>
               <th scope="row">
-                {a.name}
+                <button type="button" aria-pressed={a.id === selected}>{a.name}</button>
                 <div className="muted small">{a.institution}, as of {formatDate(a.as_of)}</div>
               </th>
               <td className="num">
@@ -81,26 +96,31 @@ function AccountsTable({ accounts }: { accounts: InvestmentAccount[] }) {
   )
 }
 
-function History({ accounts }: { accounts: InvestmentAccount[] }) {
-  if (accounts.length === 0) return null
-  const points = accounts.flatMap((a) => a.history)
-  const max = Math.max(...points.flatMap((p) => [p.value, p.put_in]))
-  const dates = points.map((p) => p.date).sort()
+function Graph({ data, selected, onClear }: { data: Investments; selected?: InvestmentAccount; onClear: () => void }) {
+  const { values, put_in_history: putIn } = selected ?? data
+  const name = selected?.name ?? 'All accounts'
   return (
     <>
-      <h3 className="subhead">Worth vs. put in, over time</h3>
-      <ul className="chart-key">
-        <li><span className="line-key value-key" /> Worth</li>
-        <li><span className="line-key put-in-key" /> Put in</li>
-      </ul>
-      <div className="chart-pair">
-        {accounts.map((a) => (
-          <figure key={a.id}>
-            <figcaption>{a.name}</figcaption>
-            <InvestmentChart name={a.name} points={a.history} max={max} from={dates[0]} to={dates[dates.length - 1]} />
-          </figure>
-        ))}
+      <div className="graph-head">
+        <h3 className="subhead">{name}: worth vs. put in</h3>
+        {selected && <button type="button" className="link-button" onClick={onClear}>Show all accounts</button>}
       </div>
+      {values.length === 0 || putIn.length === 0 ? (
+        <p className="muted">No money going in is on record for this account, so there is nothing to compare.</p>
+      ) : (
+        <>
+          <ul className="chart-key">
+            <li><span className="line-key value-key" /> Worth</li>
+            <li><span className="line-key put-in-key" /> Put in</li>
+          </ul>
+          <InvestmentChart key={selected?.id ?? 'all'} name={name} values={values} putIn={putIn} />
+          <p className="muted small">
+            {selected
+              ? values.length < 3 && 'Dots mark the only balances on record for this account.'
+              : 'The dot is what all accounts are worth now. Click an account above to see its own graph.'}
+          </p>
+        </>
+      )}
     </>
   )
 }

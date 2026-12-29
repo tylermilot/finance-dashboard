@@ -16,14 +16,11 @@ from app.models import AccountType, ContributionBy
 from app.sources import DataSource
 
 _TYPES = (AccountType.RETIREMENT, AccountType.BROKERAGE, AccountType.CRYPTO)
-# Fewer balances than this say too little about the path between them.
-_MIN_HISTORY = 3
 
 
-class InvestmentPoint(BaseModel):
+class DatedAmount(BaseModel):
     date: date
-    value: float
-    put_in: float
+    amount: float
 
 
 class InvestmentAccount(BaseModel):
@@ -37,7 +34,9 @@ class InvestmentAccount(BaseModel):
     from_you: float = 0.0
     from_employer: float = 0.0
     gain: float | None = None
-    history: list[InvestmentPoint] = []
+    # Every balance on record, and the running total put in on each day it changed.
+    values: list[DatedAmount] = []
+    put_in_history: list[DatedAmount] = []
 
 
 class Investments(BaseModel):
@@ -45,7 +44,22 @@ class Investments(BaseModel):
     # Totals over the accounts with a known put_in.
     put_in: float
     gain: float
+    # The same two series for all accounts with a known put_in together. Only their
+    # latest balances can be added up: past ones fall on different days, or are missing.
+    values: list[DatedAmount]
+    put_in_history: list[DatedAmount]
     accounts: list[InvestmentAccount]
+
+
+def _running_total(moves: list[tuple[date, float]]) -> list[DatedAmount]:
+    by_day: dict[date, float] = defaultdict(float)
+    for day, amount in moves:
+        by_day[day] += amount
+    out, total = [], 0.0
+    for day in sorted(by_day):
+        total += by_day[day]
+        out.append(DatedAmount(date=day, amount=round(total, 2)))
+    return out
 
 
 def compute_investments(source: DataSource) -> Investments:
@@ -64,6 +78,7 @@ def compute_investments(source: DataSource) -> Investments:
         return sum(amount for d, amount in moves if d <= day)
 
     out = []
+    all_moves: list[tuple[date, float]] = []
     for a in accounts:
         snaps = sorted(balances[a.id], key=lambda b: b.date)
         if not snaps:
@@ -76,11 +91,10 @@ def compute_investments(source: DataSource) -> Investments:
             account.from_you, account.from_employer = round(from_you, 2), round(from_employer, 2)
             account.put_in = round(from_you + from_employer, 2)
             account.gain = round(last.balance - from_you - from_employer, 2)
-            if len(snaps) >= _MIN_HISTORY:
-                account.history = [
-                    InvestmentPoint(date=s.date, value=round(s.balance, 2), put_in=round(until(mine, s.date) + until(theirs, s.date), 2))
-                    for s in snaps
-                ]
+            moves = [m for m in mine + theirs if m[0] <= last.date]
+            all_moves += moves
+            account.values = [DatedAmount(date=s.date, amount=round(s.balance, 2)) for s in snaps]
+            account.put_in_history = _running_total(moves)
         out.append(account)
     out.sort(key=lambda a: -a.value)
     known = [a for a in out if a.put_in is not None]
@@ -88,5 +102,7 @@ def compute_investments(source: DataSource) -> Investments:
         value=round(sum(a.value for a in out), 2),
         put_in=round(sum(a.put_in for a in known), 2),
         gain=round(sum(a.gain for a in known), 2),
+        values=[DatedAmount(date=max(a.as_of for a in known), amount=round(sum(a.value for a in known), 2))] if known else [],
+        put_in_history=_running_total(all_moves),
         accounts=out,
     )

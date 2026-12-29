@@ -104,10 +104,9 @@ export interface Earnings {
 
 // Mirrors backend/app/services/investments.py
 
-export interface InvestmentPoint {
+export interface DatedAmount {
   date: string
-  value: number
-  put_in: number
+  amount: number
 }
 
 export interface InvestmentAccount {
@@ -121,13 +120,18 @@ export interface InvestmentAccount {
   from_you: number
   from_employer: number
   gain: number | null
-  /** Empty when there are too few balances to draw. */
-  history: InvestmentPoint[]
+  /** Every balance on record. */
+  values: DatedAmount[]
+  /** Running total put in, on each day it changed. */
+  put_in_history: DatedAmount[]
 }
 
 export interface Investments {
   value: number
   put_in: number
   gain: number
+  /** All accounts together: only today's value is known. */
+  values: DatedAmount[]
+  put_in_history: DatedAmount[]
   accounts: InvestmentAccount[]
 }
