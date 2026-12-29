@@ -2,6 +2,7 @@
 
 Earning: money coming in. Spending: Taxes, Retirement and Health Insurance come
 out of the paycheck; everything paid from take-home pay sits under Take Home.
+Plain Income is your pay. Its subcategories are income from anywhere else.
 Transfer is not spending: card payments and moves between your own accounts.
 """
 
@@ -12,7 +13,7 @@ BONUS = "Bonus"
 TRANSFER = "Transfer"
 
 _TREE: dict[str, dict] = {
-    INCOME: {},
+    INCOME: {"Checks": {}, "Interest": {}, "Rewards": {}},
     BONUS: {},
     "Taxes": {"Federal": {}, "State": {}, "Social Security": {}, "Medicare": {}},
     "Retirement": {},

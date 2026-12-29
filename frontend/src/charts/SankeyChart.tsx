@@ -17,10 +17,13 @@ const LINE = 14 // px a label needs; nodes with less room show their label on ho
 const NEUTRAL: Record<string, string> = {
   income: 'var(--viz-source)',
   take_home: 'var(--viz-source)',
-  other_money: 'var(--viz-other-money)',
+  other_income: 'var(--viz-other-income)',
+  savings: 'var(--viz-unspent)', // unspent money of an earlier period
   deduction: 'var(--viz-deduction)',
   unspent: 'var(--viz-unspent)',
 }
+
+const SOURCE_LABEL = 34 // px a two-line label in the first column needs
 
 interface Placed extends FlowNode {
   x: number
@@ -101,16 +104,29 @@ function layout(flow: Flow, colorOrder: string[]) {
 
   const nodes = [...placed.values()]
   const height = Math.max(PLOT_H, ...nodes.map((n) => n.y + n.h)) + 4
+  // First-column labels sit at their node's middle, moved apart where nodes are too small for that.
+  const sources = nodes.filter((n) => n.column === 0)
+  const sourceLabelY = new Map<string, number>()
+  let lowest = SOURCE_LABEL / 2 - SOURCE_LABEL
+  for (const n of sources) {
+    lowest = Math.max(n.y + n.h / 2, lowest + SOURCE_LABEL)
+    sourceLabelY.set(n.id, lowest)
+  }
+  let highest = height - SOURCE_LABEL / 2 + SOURCE_LABEL
+  for (const n of [...sources].reverse()) {
+    highest = Math.min(sourceLabelY.get(n.id) ?? 0, highest - SOURCE_LABEL)
+    sourceLabelY.set(n.id, highest)
+  }
   // Room for a label: the node plus the gap down to the next node in its column.
   const room = (n: Placed) => n.h + gapOf(n.column)
-  return { nodes, ribbons, height, room }
+  return { nodes, ribbons, height, room, sourceLabelY }
 }
 
 /** Income flowing into taxes, retirement and take-home pay, then into spending. */
 export function SankeyChart({ flow, colorOrder }: { flow: Flow; colorOrder: string[] }) {
   const tooltip = useTooltip()
   if (flow.nodes.length === 0) return null
-  const { nodes, ribbons, height, room } = layout(flow, colorOrder)
+  const { nodes, ribbons, height, room, sourceLabelY } = layout(flow, colorOrder)
   const base = nodes.filter((n) => n.column === 0).reduce((sum, n) => sum + n.amount, 0)
 
   const tipFor = (label: string, amount: number): ReactNode => (
@@ -161,7 +177,7 @@ export function SankeyChart({ flow, colorOrder }: { flow: Flow; colorOrder: stri
         <g className="sankey-labels">
           {nodes.map((n) =>
             n.column === 0 ? (
-              <text key={n.id} x={n.x - 10} y={n.y + n.h / 2} textAnchor="end">
+              <text key={n.id} x={n.x - 10} y={sourceLabelY.get(n.id)} textAnchor="end">
                 <tspan x={n.x - 10} dy="-0.2em" className="label-strong">{n.name}</tspan>
                 <tspan x={n.x - 10} dy="1.25em">{formatWholeMoney(n.amount)}</tspan>
               </text>

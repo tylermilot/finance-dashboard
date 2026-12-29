@@ -77,6 +77,16 @@ def _totals(transactions: list[Transaction]) -> list[CategorySpend]:
     return sorted(out, key=lambda c: -c.amount)
 
 
+def _other_income(transactions: list[Transaction]) -> dict[str, float]:
+    """Income besides pay, by subcategory. Plain Income is a pay deposit: paychecks already count it."""
+    out: dict[str, float] = defaultdict(float)
+    for t in transactions:
+        parts = (t.category or "").split(taxonomy.SEP)
+        if parts[0] == taxonomy.INCOME and len(parts) > 1:
+            out[parts[1]] += t.amount
+    return dict(out)
+
+
 def _color_order(ranked: list[str]) -> list[str]:
     """Largest first, keeping room for the ALWAYS_OWN_COLOR categories that have any spending."""
     pinned = [n for n in ALWAYS_OWN_COLOR if n in ranked]
@@ -121,5 +131,6 @@ def compute_spending(source: DataSource, year: int | None = None, month: int | N
                 c.amount for c in source.retirement_contributions()
                 if c.by is ContributionBy.EMPLOYER and in_period(c)
             ),
+            other_income=_other_income(selected),
         ),
     )
