@@ -58,6 +58,8 @@ A W-2 is better than a salary: put ADP W-2 PDFs (with the earnings summary) in t
 `folders` at it). A year with a W-2 and no paystubs then adds up to it exactly; the salary's dates and
 `deposits` only decide how it splits between paydays.
 
+Bonuses without a paystub go in `bonuses` in the same file, before tax and as deposited.
+
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
 `netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:
