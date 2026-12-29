@@ -101,3 +101,37 @@ export interface Earnings {
   periods: EarningsPeriod[]
   total: EarningsPeriod | null
 }
+
+// Mirrors backend/app/services/investments.py
+
+export interface DatedAmount {
+  date: string
+  amount: number
+}
+
+export interface InvestmentAccount {
+  id: string
+  name: string
+  institution: string
+  as_of: string
+  value: number
+  /** null when no money going in is on record, so a gain can't be worked out. */
+  put_in: number | null
+  from_you: number
+  from_employer: number
+  gain: number | null
+  /** Every balance on record. */
+  values: DatedAmount[]
+  /** Running total put in, on each day it changed. */
+  put_in_history: DatedAmount[]
+}
+
+export interface Investments {
+  value: number
+  put_in: number
+  gain: number
+  /** All accounts together: only today's value is known. */
+  values: DatedAmount[]
+  put_in_history: DatedAmount[]
+  accounts: InvestmentAccount[]
+}

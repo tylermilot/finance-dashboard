@@ -23,7 +23,8 @@ read from each account's activity pages:
     Total Contributions $100.00
 
 The section can continue on the next page. Its rows must add up to its total.
-Holdings and other activity (dividends, trades, withdrawals) are not read.
+Holdings and other activity (dividends, trades) are not read. Money taken out is
+not read either, but gives a warning, since the account's gain would be off.
 """
 
 import re
@@ -43,6 +44,7 @@ _VALUE = re.compile(r"^Account Value: \$([\d,]+\.\d\d)\b")
 _MONEY_IN = re.compile(r"^(Deposits|Contributions)(?: \(continued\))?$")
 _MONEY_IN_ROW = re.compile(r"^(\d\d)/(\d\d) .+ \$?([\d,]+\.\d\d)$")
 _MONEY_IN_TOTAL = re.compile(r"^Total (?:Deposits|Contributions) \$?([\d,]+\.\d\d)$")
+_MONEY_OUT = re.compile(r"^(?:Subtractions|Withdrawals|Distributions) -\$?([\d,]+\.\d\d)\b", re.M)
 _RETIREMENT = re.compile(r"\b(IRA|ROTH|401\(?K\)?|403\(?B\)?|RETIREMENT|SEP|SIMPLE)\b")
 _KEEP_UPPER = {"IRA", "TOD", "SEP", "HSA", "JTWROS", "UTMA", "UGMA"}
 
@@ -114,7 +116,10 @@ def parse_text(text: str) -> ParseResult:
     if abs(summed - expected) > 0.005:
         raise StatementParseError(f"accounts total {summed:.2f}, but portfolio value is {expected:.2f}")
     transactions = _money_in(lines, closing.year, seen)
-    return ParseResult(data=FinanceData(accounts=accounts, balances=balances, transactions=transactions))
+    warnings = []
+    if any(parse_money(m) > 0 for m in _MONEY_OUT.findall("\n".join(lines))):
+        warnings.append("money was taken out of an account; withdrawals are not read, so its gain will be off")
+    return ParseResult(FinanceData(accounts=accounts, balances=balances, transactions=transactions), warnings)
 
 
 class FidelityParser:

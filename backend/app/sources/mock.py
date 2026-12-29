@@ -63,8 +63,36 @@ def _month(i: int) -> tuple[int, int]:
     return _START[0] + y, m + 1
 
 
-def _transactions() -> list[Transaction]:
+# Made-up investing: (account, first deposit, monthly deposit after that).
+_INVESTING = (("mock-brokerage", 22_000.00, 250.00), ("mock-roth", 10_000.00, 350.00), ("mock-crypto", 2_500.00, 0.00))
+
+
+def _investment_deposits() -> list[Transaction]:
     out = []
+    for account, first, monthly in _INVESTING:
+        for i in range(_MONTHS):
+            amount = monthly + (first if i == 0 else 0)
+            if amount:
+                out.append(Transaction(id=f"mock-{account}-{i}", account_id=account, date=date(*_month(i), 14),
+                                       description="SAMPLE DEPOSIT", amount=amount, category="Transfer", category_source="rule"))
+    return out
+
+
+def _investment_history() -> list[BalanceSnapshot]:
+    """Month-end values that wander from the first deposit to the account's balance today."""
+    final = {a.id: balance for a, balance in _ACCOUNTS}
+    out = []
+    for account, first, monthly in _INVESTING[:2]:
+        gain = final[account] - first - monthly * _MONTHS
+        for i in range(_MONTHS - 1):  # the last month is today's balance
+            wobble = ((i * 5) % 7 - 3) * 0.06  # deterministic
+            value = first + monthly * (i + 1) + gain * ((i + 1) / _MONTHS + wobble)
+            out.append(BalanceSnapshot(account_id=account, date=date(*_month(i), 28), balance=round(value, 2)))
+    return out
+
+
+def _transactions() -> list[Transaction]:
+    out = _investment_deposits()
     for i in range(_MONTHS):
         year, month = _month(i)
         for n, (category, description, base, swing) in enumerate(_MONTHLY):
@@ -122,7 +150,7 @@ class MockDataSource:
         return [
             BalanceSnapshot(account_id=account.id, date=_AS_OF, balance=balance)
             for account, balance in _ACCOUNTS
-        ]
+        ] + _investment_history()
 
     def transactions(self) -> list[Transaction]:
         return _transactions()
@@ -131,8 +159,11 @@ class MockDataSource:
         return _paychecks()
 
     def retirement_contributions(self) -> list[RetirementContribution]:
-        # A made-up yearly employer match, paid each February.
+        # Your own contributions as one opening amount, and a yearly employer match each February.
         return [
+            RetirementContribution(id="mock-own", account_id="mock-401k", date=date(2024, 12, 31),
+                                   by=ContributionBy.YOU, source="PRE-TAX", amount=30_000.00),
+        ] + [
             RetirementContribution(id=f"mock-match-{y}", account_id="mock-401k", date=date(y, 2, 14),
                                    by=ContributionBy.EMPLOYER, source="EMPLOYER MATCH", amount=amount)
             for y, amount in ((2025, 3_480.00), (2026, 3_620.00))

@@ -3,6 +3,7 @@ import { useId } from 'react'
 import type { EarningsPeriod } from '../api/types'
 import { useTooltip } from '../components/Tooltip'
 import { formatMoney, formatPercent, formatWholeMoney, monthName, periodName } from '../lib/format'
+import { tickStep } from '../lib/ticks'
 
 const W = 1000
 const H = 320
@@ -20,13 +21,6 @@ const SERIES = [
 
 function earned(p: EarningsPeriod): number {
   return p.gross + p.employer_match
-}
-
-/** A round step (1, 2 or 5 times a power of ten) giving about four gridlines. */
-function tickStep(max: number): number {
-  const rough = max / 4
-  const power = 10 ** Math.floor(Math.log10(rough))
-  return ([1, 2, 5, 10].find((m) => m * power >= rough) ?? 10) * power
 }
 
 /** A bar segment with rounded top corners when it is the top of its stack. */
