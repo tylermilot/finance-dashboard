@@ -135,3 +135,33 @@ export interface Investments {
   put_in_history: DatedAmount[]
   accounts: InvestmentAccount[]
 }
+
+// Mirrors backend/app/services/subscriptions.py
+
+export interface Subscription {
+  name: string
+  every: 'month' | 'year'
+  /** The latest charge, or your part of it when shared. */
+  price: number
+  shared: boolean
+  per_month: number
+  paid: number
+  charges: number
+  /** When it was running; more than one if it was dropped and picked up again. */
+  periods: { first: string; last: string }[]
+  current: boolean
+  next_due: string | null
+  /** Due by now, but the statement that would show it isn't loaded. */
+  awaiting_statement: boolean
+}
+
+export interface Subscriptions {
+  per_month: number
+  per_year: number
+  current: Subscription[]
+  previous: Subscription[]
+  /** On the list, but no charge was found. */
+  not_found: string[]
+  /** Same amount three months running, and not on the list. */
+  possible: { description: string; price: number; last: string }[]
+}

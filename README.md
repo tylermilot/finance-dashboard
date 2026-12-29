@@ -70,6 +70,12 @@ The Investments panel compares what you put into each account with what it is wo
 account to see its own graph. An account with only a balance or two (such as one typed into `manual`) shows
 them as dots, since the path between them is unknown.
 
+### Subscriptions
+List your subscriptions in `data/subscriptions.json` (gitignored; format in `backend/app/subscriptions.py`): a name,
+the text to look for in the statement, and `"every": "year"` for yearly ones. The panel works out the price, the next
+charge and what has ended. Charges that repeat monthly and aren't on the list show up as possible subscriptions.
+Split one with a friend? Set `share` to your part. Edits show after a page refresh.
+
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
 `netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:

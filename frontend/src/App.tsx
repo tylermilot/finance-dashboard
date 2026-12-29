@@ -4,9 +4,10 @@ import { EarningsPanel } from './panels/EarningsPanel'
 import { InvestmentsPanel } from './panels/InvestmentsPanel'
 import { NetWorthPanel } from './panels/NetWorthPanel'
 import { SpendingPanel } from './panels/SpendingPanel'
+import { SubscriptionsPanel } from './panels/SubscriptionsPanel'
 
 // New panels: create one in src/panels and add it to this list.
-const PANELS = [NetWorthPanel, InvestmentsPanel, EarningsPanel, SpendingPanel]
+const PANELS = [NetWorthPanel, InvestmentsPanel, EarningsPanel, SpendingPanel, SubscriptionsPanel]
 
 export default function App() {
   return (

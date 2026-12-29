@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import earnings, investments, networth, spending
+from app.api import earnings, investments, networth, spending, subscriptions
 from app.config import load_settings
 
 
@@ -22,6 +22,7 @@ def create_app() -> FastAPI:
     # New panels: add a router module under app/api and include it here.
     app.include_router(networth.router)
     app.include_router(spending.router)
+    app.include_router(subscriptions.router)
     app.include_router(earnings.router)
     app.include_router(investments.router)
     return app
