@@ -1,6 +1,6 @@
 from datetime import date
 
-from app.income_estimates import IncomeSettings, Salary, apply
+from app.income_estimates import Bonus, IncomeSettings, Salary, apply
 from app.models import W2, ContributionBy, FinanceData, Paycheck, PayItem, PayItemKind, RetirementContribution, Transaction
 
 
@@ -99,3 +99,26 @@ def test_paystubs_win_over_a_w2_and_a_w2_needs_no_salary():
     assert not [p for p in apply(same_year, IncomeSettings()).paychecks if p.from_w2]
     alone = apply(FinanceData(w2s=[W2_2029]), IncomeSettings()).paychecks
     assert len(alone) == 24 and round(sum(p.gross for p in alone), 2) == 10_000.0
+
+
+def test_bonus_is_its_own_paycheck_inside_the_w2_totals():
+    deposits = [deposit(1, date(2029, 12, 13), 3000.0), deposit(2, date(2029, 12, 13), 650.0), deposit(3, date(2029, 12, 27), 3000.0)]
+    settings = IncomeSettings(
+        salaries=[Salary(start=date(2029, 12, 1), end=date(2029, 12, 31), annual_gross=24_000, deposits="PaidFromSampleEmployer")],
+        bonuses=[Bonus(date=date(2029, 12, 13), gross=1000.0, net=650.0)])
+    paychecks = apply(FinanceData(transactions=deposits, w2s=[W2_2029]), settings, today=date(2031, 1, 1)).paychecks
+    bonus, first, second = paychecks
+    assert (bonus.gross, bonus.net, bonus.items[0].category, bonus.from_w2) == (1000.0, 650.0, "Bonus", True)
+    assert round(sum(i.amount for i in bonus.items[1:]), 2) == 350.0
+    assert first.net == second.net  # the bonus deposit is not counted as regular pay too
+    assert round(sum(p.gross for p in paychecks), 2) == 10_000.0
+    federal = sum(i.amount for p in paychecks for i in p.items if i.category == "Taxes > Federal")
+    assert round(federal, 2) == 1000.0
+
+
+def test_bonus_without_a_w2_and_one_covered_by_a_paystub():
+    settings = IncomeSettings(bonuses=[Bonus(date=date(2030, 1, 10), gross=500.0, net=400.0),
+                                       Bonus(date=date(2030, 3, 14), gross=500.0, net=400.0)])
+    est = [p for p in apply(DATA, settings, today=date(2031, 1, 1)).paychecks if p.estimated]
+    assert [p.pay_date for p in est] == [date(2030, 1, 10)]
+    assert not est[0].from_w2 and {i.category: i.amount for i in est[0].items} == {"Bonus": 500.0, "Taxes > Federal": 100.0}
