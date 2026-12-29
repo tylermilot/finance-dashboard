@@ -96,7 +96,7 @@ h1, h2 { margin: 0; }
   --viz-other: #a3a3a3;
   --viz-source: #8c95a3;
   --viz-deduction: #b07a5a;
-  --viz-other-money: #c9b48a;
+  --viz-other-income: #c9b48a;
   --viz-unspent: #cfd5dd;
   --viz-link-opacity: 0.32;
 }
@@ -107,7 +107,7 @@ h1, h2 { margin: 0; }
     --viz-other: #6f7782;
     --viz-source: #5d6672;
     --viz-deduction: #9a6a4e;
-    --viz-other-money: #8a7a58;
+    --viz-other-income: #8a7a58;
     --viz-unspent: #3a424d;
     --viz-link-opacity: 0.38;
   }

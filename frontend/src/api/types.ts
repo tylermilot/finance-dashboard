@@ -62,7 +62,7 @@ export interface FlowNode {
   name: string
   column: number
   amount: number
-  /** A spending category's name, "Other", or income | other_money | deduction | take_home | unspent. */
+  /** A spending category's name, "Other", or income | other_income | savings | deduction | take_home | unspent. */
   color: string
   label: string
 }

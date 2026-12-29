@@ -2,8 +2,9 @@
 
 A node-and-link graph for a Sankey chart, in columns left to right:
   0  Income (gross pay from paystubs, and estimates from data/income.json);
-     when spending beat take-home pay, Other income above it (savings, refunds,
-     money from friends); and Employer match below it (employer 401(k) money)
+     above it, Other income (checks, interest, card rewards) and, when spending
+     beat all of that, From savings, which makes up the difference; and Employer
+     match below it (employer 401(k) money)
   1  Take Home, Taxes, Medicare, Social Security, Health Insurance, other
      deductions, then Retirement (your contributions plus the employer's) last,
      next to the Employer match it receives
@@ -33,7 +34,7 @@ class FlowNode(BaseModel):
     column: int
     amount: float
     # What colors the node: a spending category's name, "Other", or one of
-    # income, other_money, deduction, take_home, unspent.
+    # income, other_income, savings, deduction, take_home, unspent.
     color: str
     # Full path for the tooltip, e.g. "Taxes > Federal".
     label: str
@@ -87,8 +88,10 @@ def _deductions(paychecks: list[Paycheck]) -> tuple[dict[str, dict[str, float]],
     return tree, other, payroll_spend
 
 
-def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], employer_match: float = 0.0) -> Flow:
+def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], employer_match: float = 0.0,
+               other_income: dict[str, float] | None = None) -> Flow:
     """categories: this period's CategorySpend list, largest first.
+    other_income: income besides pay, by kind, e.g. {"Interest": 12.5}.
     employer_match: what the employer paid into retirement plans in the period."""
     b = _Builder()
     net = sum(p.net for p in paychecks)
@@ -101,14 +104,19 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], em
     subs = {c.name: c.subcategories for c in categories}
     spent = sum(spend.values())
     take_home_in = net + sum(payroll_spend.values())
-    other_money = max(spent - take_home_in, 0.0)
-    unspent = max(take_home_in - spent, 0.0)
+    extras = sorted(((n, a) for n, a in (other_income or {}).items() if a > 0.005), key=lambda na: -na[1])
+    other = sum(a for _, a in extras)
+    from_savings = max(spent - take_home_in - other, 0.0)
+    unspent = max(take_home_in + other - spent, 0.0)
 
-    # Column 0. Other income sits on top: it only feeds Take Home, the top of
-    # column 1, so its ribbon never crosses the ones from Income.
-    if other_money > 0.005:
-        b.node("other_money", "Other income", 0, other_money, "other_money",
-               "Other income: spending beyond take-home pay (savings, refunds, money from friends)")
+    # Column 0. Savings and other income sit on top: they only feed Take Home, the
+    # top of column 1, so their ribbons never cross the ones from Income.
+    if from_savings > 0.005:
+        b.node("savings", "From savings", 0, from_savings, "savings",
+               "From savings: spending beyond the income in this period")
+    if other > 0.005:
+        b.node("other_income", "Other income", 0, other, "other_income",
+               "Other income: " + ", ".join(f"{n.lower()} {formatted(a)}" for n, a in extras))
     if gross > 0.005:
         estimated = sum(p.gross for p in paychecks if p.estimated and not p.from_w2)
         label = "Income (gross pay)"
@@ -120,8 +128,11 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], em
                "Employer match: what your employer paid into your 401(k)")
 
     # Column 1: Take Home, then what came out of the paycheck before it
-    b.node(TAKE_HOME, TAKE_HOME, 1, take_home_in + other_money, "take_home", "Take Home (net pay)")
-    b.link("other_money", TAKE_HOME, other_money)
+    parts = [f"{formatted(a)} {name}" for name, a in (("net pay", take_home_in), ("other income", other), ("from savings", from_savings)) if a > 0.005]
+    take_home_label = f"{TAKE_HOME}: {' + '.join(parts)}"
+    b.node(TAKE_HOME, TAKE_HOME, 1, take_home_in + other + from_savings, "take_home", take_home_label)
+    b.link("savings", TAKE_HOME, from_savings)
+    b.link("other_income", TAKE_HOME, other)
     b.link("income", TAKE_HOME, take_home_in)
     tops = sorted((t for t in deductions if t != RETIREMENT),
                   key=lambda t: (_DEDUCTION_ORDER.index(t) if t in _DEDUCTION_ORDER else 99, t))
@@ -153,7 +164,7 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], em
         b.node("th:Other", OTHER, 2, total, OTHER, f"{OTHER} ({len(folded)} categories)")
         b.link(TAKE_HOME, "th:Other", total)
     if unspent > 0.005:
-        b.node("unspent", "Unspent", 2, unspent, "unspent", "Take-home pay not spent")
+        b.node("unspent", "Unspent", 2, unspent, "unspent", "Income not spent")
         b.link(TAKE_HOME, "unspent", unspent)
     for top in tops:
         parts = deductions[top]

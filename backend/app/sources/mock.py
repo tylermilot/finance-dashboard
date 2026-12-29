@@ -70,6 +70,7 @@ def _transactions() -> list[Transaction]:
             wobble = ((i * 7 + n * 3) % 11 - 5) / 5  # deterministic, between -1 and 1
             out.append(_txn(len(out), date(year, month, 1 + (n * 2) % 27), description, -(base + swing * wobble), category))
         out.append(_txn(len(out), date(year, month, 15), "SAMPLE EMPLOYER PAYROLL", 2_600.00, "Income"))
+        out.append(_txn(len(out), date(year, month, 28), "SAMPLE SAVINGS INTEREST", 18.00, "Income > Interest"))
         out.append(_txn(len(out), date(year, month, 20), "SAMPLE CARD AUTOPAY", 1_200.00, "Transfer", "mock-travel-card"))
         if i % 5 == 2:
             out.append(_txn(len(out), date(year, month, 22), "SAMPLE MYSTERY SHOP", -48.00, None))

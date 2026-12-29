@@ -20,6 +20,7 @@ SOURCE = RealDataSource(FinanceData(transactions=[
     txn(5, date(2030, 2, 4), -30.0, "Take Home > Savings"),
     txn(6, date(2030, 2, 4), -500.0, "Transfer"),                       # not spending
     txn(7, date(2030, 2, 6), 2000.0, "Income"),
+    txn(70, date(2030, 2, 7), 9.0, "Income > Interest"),
     txn(8, date(2030, 2, 7), -25.0, None),
     txn(9, date(2031, 3, 1), 50.0, "Take Home > Savings"),                 # only a refund that month
 ]))
@@ -60,3 +61,9 @@ def test_always_own_color_category_gets_a_slot_even_when_small():
     order = _color_order(ranked)
     assert len(order) == COLOR_SLOTS and order[-1] == "Health" and f"Big {COLOR_SLOTS - 1}" not in order
     assert _color_order(["A", "B"]) == ["A", "B"]  # no Health spending: nothing reserved
+
+
+def test_only_income_besides_pay_is_other_income():
+    from app.services.spending import _other_income
+    pay, interest = txn(1, date(2030, 2, 6), 2000.0, "Income"), txn(2, date(2030, 2, 7), 9.0, "Income > Interest")
+    assert _other_income([pay, interest]) == {"Interest": 9.0}

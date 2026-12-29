@@ -56,15 +56,15 @@ def test_pay_splits_into_taxes_and_take_home_with_unspent_left_over():
     assert nodes["th:Savings"].amount == 50.0           # 20 from the bank plus 30 from payroll
     assert nodes["th:Other > Golfish"].column == 3
     assert nodes["unspent"].amount == 1030.0 - 600.0
-    assert "other_money" not in nodes
+    assert "savings" not in nodes and "other_income" not in nodes
 
 
-def test_spending_beyond_take_home_comes_from_other_money():
+def test_spending_beyond_take_home_comes_from_savings():
     flow = build_flow(CATS, [], color_order=["Food"])
     balanced(flow)
     nodes = {n.id: n for n in flow.nodes}
     assert "income" not in nodes and "unspent" not in nodes
-    assert nodes["other_money"].amount == 570.0 == nodes["Take Home"].amount
+    assert nodes["savings"].amount == 570.0 == nodes["Take Home"].amount
 
 
 def test_employer_match_flows_into_retirement_alongside_your_contributions():
@@ -75,3 +75,20 @@ def test_employer_match_flows_into_retirement_alongside_your_contributions():
     assert nodes["Retirement"].amount == 560.0  # 60 from pay + 500 match
     assert nodes["income"].amount == 1477.0      # the match is not counted as pay
     assert [n.id for n in flow.nodes if n.column == 0][-1] == "employer_match"
+
+
+def test_other_income_comes_before_savings():
+    flow = build_flow(CATS, [], color_order=["Food"], other_income={"Interest": 70.0, "Checks": 100.0})
+    balanced(flow)
+    nodes = {n.id: n for n in flow.nodes}
+    assert nodes["other_income"].amount == 170.0 and nodes["savings"].amount == 400.0
+    assert nodes["other_income"].label == "Other income: checks $100, interest $70"
+    assert nodes["Take Home"].label == "Take Home: $170 other income + $400 from savings"
+
+
+def test_other_income_shows_even_when_pay_covers_spending():
+    flow = build_flow(CATS, [paycheck(1000.0)], color_order=["Food"], other_income={"Interest": 70.0})
+    balanced(flow)
+    nodes = {n.id: n for n in flow.nodes}
+    assert "savings" not in nodes and nodes["other_income"].amount == 70.0
+    assert nodes["unspent"].amount == 1030.0 + 70.0 - 600.0
