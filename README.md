@@ -37,7 +37,7 @@ Re-run it after adding new statements. Then flip the dashboard switch to **Real 
 
 Each parser reads `<Finances>/<parser name>/` (e.g. `chase/`, `citi/`, any subfolders) unless `folders` below points it elsewhere. Parser names: `navy_federal`, `marcus`, `chase`, `capital_one`, `wells_fargo`, `bilt`, `citi`, `cfna`, `navy_federal_card`, `fidelity`, `kraken`, `venmo`, `dayforce`.
 
-Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance), Fidelity investment reports (account values only), Kraken account statements, Venmo monthly statements (CSV), Dayforce payroll earning statement reports (paystubs).
+Supported so far: Navy Federal checking and savings, Marcus savings, Chase credit cards, Capital One credit cards, Wells Fargo credit cards, Bilt (Cardless) cards, Citi credit cards, CFNA cards, Navy Federal card transaction exports (no balance), Fidelity investment reports (account values only), Kraken account statements, Venmo monthly statements (CSV), Dayforce payroll earning statement reports (paystubs), ADP W-2s.
 
 ### Categories
 Ingest gives every transaction a category from the tree in `backend/app/categorize/taxonomy.py`
@@ -53,6 +53,10 @@ For months with no paystub, type your yearly salary into `data/income.json` (git
 `backend/app/income_estimates.py`). Each salary becomes estimated paychecks split into taxes, retirement
 and the rest like your real paystubs. If your paycheck deposits are in a statement, name them with
 `deposits` and their amounts are used as take-home pay. Rebuild with `python -m app.categorize`.
+
+A W-2 is better than a salary: put ADP W-2 PDFs (with the earnings summary) in the `w2` folder (or point
+`folders` at it). A year with a W-2 and no paystubs then adds up to it exactly; the salary's dates and
+`deposits` only decide how it splits between paydays.
 
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the

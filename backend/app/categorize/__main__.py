@@ -35,8 +35,10 @@ def main() -> None:
         1 for p in data.paychecks for i in p.items if i.category is None and i.kind is not PayItemKind.TAXABLE_BENEFIT
     )
     print(f"paystub lines without a category: {uncategorized_items}")
-    estimated = sum(p.estimated for p in data.paychecks)
-    print(f"paychecks: {len(data.paychecks) - estimated} from paystubs, {estimated} estimated from data/income.json")
+    from_w2 = sum(p.from_w2 for p in data.paychecks)
+    estimated = sum(p.estimated for p in data.paychecks) - from_w2
+    print(f"paychecks: {len(data.paychecks) - estimated - from_w2} from paystubs, {from_w2} from W-2s, "
+          f"{estimated} estimated from data/income.json")
     groups = needs_review(data, include_hints=args.hints)
     print(f"{len(groups)} merchant groups need a category. Largest:")
     for g in groups[: args.top]:

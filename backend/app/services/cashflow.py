@@ -110,7 +110,7 @@ def build_flow(categories, paychecks: list[Paycheck], color_order: list[str], em
         b.node("other_money", "Other income", 0, other_money, "other_money",
                "Other income: spending beyond take-home pay (savings, refunds, money from friends)")
     if gross > 0.005:
-        estimated = sum(p.gross for p in paychecks if p.estimated)
+        estimated = sum(p.gross for p in paychecks if p.estimated and not p.from_w2)
         label = "Income (gross pay)"
         if estimated > 0.005:
             label = f"Income (gross pay; {formatted(estimated)} estimated from salary)"

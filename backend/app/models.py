@@ -88,8 +88,10 @@ class Paycheck(BaseModel):
     gross: float
     net: float
     items: list[PayItem] = []
-    # True when made up from a salary in data/income.json, for months with no paystub.
+    # True when worked out by app.income_estimates, for months with no paystub.
     estimated: bool = False
+    # An estimated paycheck whose year adds up to a W-2: only the split between paydays is worked out.
+    from_w2: bool = False
 
 
 class ContributionBy(StrEnum):
@@ -109,6 +111,20 @@ class RetirementContribution(BaseModel):
     amount: float
 
 
+class W2(BaseModel):
+    """One year's pay from one employer's W-2."""
+
+    year: int
+    gross: float
+    federal: float
+    state: float
+    social_security: float
+    medicare: float
+    health_insurance: float
+    retirement_pre_tax: float
+    retirement_roth: float
+
+
 class FinanceData(BaseModel):
     """Everything parsed from statements; what the local store saves."""
 
@@ -117,3 +133,4 @@ class FinanceData(BaseModel):
     transactions: list[Transaction] = []
     paychecks: list[Paycheck] = []
     retirement_contributions: list[RetirementContribution] = []
+    w2s: list[W2] = []

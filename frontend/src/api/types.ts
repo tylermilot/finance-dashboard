@@ -91,6 +91,8 @@ export interface EarningsPeriod {
   take_home: number
   /** Part of gross that comes from salary estimates rather than paystubs. */
   estimated: number
+  /** Part of gross that comes from a W-2: exact for the year, worked out for each month. */
+  from_w2: number
 }
 
 export interface Earnings {

@@ -83,12 +83,15 @@ def ingest(
                 c for c in result.data.retirement_contributions if c.id not in contribution_ids
             )
             contribution_ids.update(c.id for c in result.data.retirement_contributions)
+            # The same W-2 saved twice counts once.
+            merged.w2s.extend(w for w in result.data.w2s if w not in merged.w2s)
 
     merged.accounts = [account for _, account in accounts.values()]
     merged.balances.sort(key=lambda b: (b.account_id, b.date))
     merged.transactions.sort(key=lambda t: (t.date, t.account_id))
     merged.paychecks.sort(key=lambda p: p.pay_date)
     merged.retirement_contributions.sort(key=lambda c: c.date)
+    merged.w2s.sort(key=lambda w: w.year)
     return merged, reports
 
 
@@ -112,7 +115,7 @@ def main() -> None:
         for line in r.failures + r.warnings:
             print(f"  - {line}")
     print(f"{len(data.accounts)} accounts, {len(data.transactions)} transactions, {len(data.paychecks)} paychecks, "
-          f"{len(data.retirement_contributions)} retirement contributions -> {path}")
+          f"{len(data.retirement_contributions)} retirement contributions, {len(data.w2s)} W-2s -> {path}")
 
 
 if __name__ == "__main__":

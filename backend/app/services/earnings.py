@@ -20,6 +20,8 @@ class EarningsPeriod(BaseModel):
     take_home: float = 0.0
     # Part of gross that comes from salary estimates rather than paystubs.
     estimated: float = 0.0
+    # Part of gross that comes from a W-2: exact for the year, worked out for each month.
+    from_w2: float = 0.0
 
 
 class Earnings(BaseModel):
@@ -30,7 +32,7 @@ class Earnings(BaseModel):
     total: EarningsPeriod | None = None
 
 
-_AMOUNTS = ("regular", "bonus", "employer_match", "gross", "take_home", "estimated")
+_AMOUNTS = ("regular", "bonus", "employer_match", "gross", "take_home", "estimated", "from_w2")
 
 
 def _rounded(p: EarningsPeriod) -> EarningsPeriod:
@@ -63,7 +65,9 @@ def compute_earnings(source: DataSource, year: int | None = None) -> Earnings:
         target.regular += p.gross - bonus
         target.gross += p.gross
         target.take_home += p.net
-        if p.estimated:
+        if p.from_w2:
+            target.from_w2 += p.gross
+        elif p.estimated:
             target.estimated += p.gross
     for c in matches:
         target = period(c.date)

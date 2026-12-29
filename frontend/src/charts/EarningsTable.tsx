@@ -35,6 +35,7 @@ export function EarningsTable({ periods, total }: { periods: EarningsPeriod[]; t
             <tr key={periodName(p)}>
               <th scope="row">
                 {periodName(p)}
+                {p.from_w2 > 0 && <span className="muted"> (W-2)</span>}
                 {p.estimated > 0 && <span className="muted"> (estimated)</span>}
               </th>
               <Cells p={p} />
