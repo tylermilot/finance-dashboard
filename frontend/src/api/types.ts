@@ -101,3 +101,33 @@ export interface Earnings {
   periods: EarningsPeriod[]
   total: EarningsPeriod | null
 }
+
+// Mirrors backend/app/services/investments.py
+
+export interface InvestmentPoint {
+  date: string
+  value: number
+  put_in: number
+}
+
+export interface InvestmentAccount {
+  id: string
+  name: string
+  institution: string
+  as_of: string
+  value: number
+  /** null when no money going in is on record, so a gain can't be worked out. */
+  put_in: number | null
+  from_you: number
+  from_employer: number
+  gain: number | null
+  /** Empty when there are too few balances to draw. */
+  history: InvestmentPoint[]
+}
+
+export interface Investments {
+  value: number
+  put_in: number
+  gain: number
+  accounts: InvestmentAccount[]
+}

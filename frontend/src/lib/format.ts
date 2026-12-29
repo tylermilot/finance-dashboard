@@ -33,3 +33,8 @@ export function monthName(month: number): string {
 export function periodName(p: { year: number; month: number | null }): string {
   return p.month === null ? String(p.year) : monthName(p.month)
 }
+
+/** +$1,234.56 or −$1,234.56 */
+export function formatChange(amount: number): string {
+  return `${amount < 0 ? '−' : '+'}${formatMoney(Math.abs(amount))}`
+}

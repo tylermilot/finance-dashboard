@@ -66,6 +66,9 @@ the deposit on the investment account's own statement: `Retirement investments` 
 for a brokerage account, `Crypto investments` for a crypto account. Give your broker's transfers a rule with the
 category `Take Home > Investments` to cover the time before that statement is out.
 
+The Investments panel compares what you put into each account with what it is worth. An account with only one
+balance (such as one typed into `manual`) gets a gain but no line over time.
+
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
 `netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:

@@ -107,3 +107,8 @@ def test_reads_money_moved_into_each_account_across_pages():
 def test_rejects_contributions_that_do_not_add_up():
     with pytest.raises(StatementParseError, match="contributions"):
         parse_text(ACTIVITY.replace("Total Contributions $1,150.00", "Total Contributions $1,200.00"))
+
+
+def test_warns_about_withdrawals():
+    assert parse_text(ACTIVITY).warnings == []
+    assert "withdrawals" in parse_text(ACTIVITY + "Subtractions -100.00 -100.00\n").warnings[0]
