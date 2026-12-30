@@ -47,7 +47,9 @@ def _is_bank_transfer(row: dict[str, str]) -> bool:
 def _moves_balance(row: dict[str, str]) -> bool:
     if _is_bank_transfer(row):
         return row.get("Status") in ("Complete", "Issued")
-    return row.get("Status") == "Complete" and row.get("Funding Source", "") in _BALANCE
+    # A payout from a company's card names the card as its source but still lands in the balance.
+    touches_balance = row.get("Funding Source", "") in _BALANCE or row.get("Destination") == "Venmo balance"
+    return row.get("Status") == "Complete" and touches_balance
 
 
 def _description(row: dict[str, str], amount: float) -> str:
