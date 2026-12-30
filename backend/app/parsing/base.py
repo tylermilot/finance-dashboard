@@ -29,6 +29,10 @@ class StatementParser(Protocol):
 
     def parse(self, path: Path) -> ParseResult: ...
 
+    # Optional: `statements_overlap = True` when files can cover the same days (say, a month and
+    # the whole year). Ingest then keeps each balance date and transaction id once, so ids must
+    # come from the entry itself, not from its place in the file.
+
 
 def transaction_id(account_id: str, day: date, description: str, amount: float, seq: int) -> str:
     """Stable id so re-running ingest gives the same ids (needed to keep manual categories)."""

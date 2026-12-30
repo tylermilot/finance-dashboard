@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app import store
 from app.ingest import ingest
 from app.main import app
-from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Paycheck
+from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Paycheck, Transaction
 from app.parsing.base import ParseResult
 
 
@@ -95,3 +95,32 @@ def test_ingest_keeps_each_paycheck_once_across_overlapping_reports(tmp_path):
     data, _ = ingest(tmp_path, parsers=[FakePayrollParser()])
 
     assert [p.pay_date.isoformat() for p in data.paychecks] == ["2029-12-15", "2030-01-15", "2030-02-15"]
+
+
+class FakeOverlapParser:
+    """Each .txt file: 'first-day last-day' then a transaction id per word."""
+
+    name = "overlap"
+    patterns = ("*.txt",)
+    statements_overlap = True
+
+    def parse(self, path: Path) -> ParseResult:
+        first, last, *ids = path.read_text().split()
+        return ParseResult(FinanceData(
+            balances=[BalanceSnapshot(account_id="a", date=date.fromisoformat(d), balance=1) for d in (first, last)],
+            transactions=[Transaction(id=i, account_id="a", date=date.fromisoformat(first), description="x", amount=1) for i in ids],
+        ))
+
+
+def test_ingest_counts_overlapping_statements_once(tmp_path):
+    folder = tmp_path / "overlap"
+    folder.mkdir()
+    (folder / "1 january.txt").write_text("2030-01-01 2030-01-31 one two")
+    (folder / "2 year.txt").write_text("2030-01-01 2030-12-31 one two three")  # same first day as January
+    (folder / "3 february.txt").write_text("2030-02-01 2030-02-28 three")
+
+    data, reports = ingest(tmp_path, parsers=[FakeOverlapParser()])
+
+    assert sorted(t.id for t in data.transactions) == ["one", "three", "two"]
+    assert [b.date.isoformat() for b in data.balances] == ["2030-01-01", "2030-01-31", "2030-02-01", "2030-02-28", "2030-12-31"]
+    assert reports[0].warnings == []
