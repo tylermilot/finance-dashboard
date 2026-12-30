@@ -15,7 +15,8 @@
     21:29:44 Main
 
 Balances: the portfolio's USD value at the start and end of the period; asset
-values must add up to the Total row. Transactions: only USD deposits and
+values must add up to the Total row. Holdings: each asset at the end of the
+period, its wallets added together; the statement gives no cost. Transactions: only USD deposits and
 withdrawals, money moving between Kraken and a bank. Trades, rewards and
 bonuses stay inside the account and show up in its value.
 
@@ -27,7 +28,7 @@ import re
 from datetime import date, datetime
 from pathlib import Path
 
-from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Transaction
+from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Holding, HoldingKind, Transaction
 from app.parsing.base import ParseResult, StatementParseError, parse_money, transaction_id
 from app.parsing.pdf import pdf_text
 
@@ -37,10 +38,19 @@ ACCOUNT_ID = "kraken-crypto"
 _NUM = r"[+-]?[\d,]+(?:\.\d+)?"
 _PERIOD = re.compile(r"^Account Statement: (\w{3} \d\d, \d{4}) - (\w{3} \d\d, \d{4})$", re.M)
 _PORTFOLIO_HEADER = "Asset Wallet Open Qty Open Price (USD) Open Value (USD) Close Qty Close Price (USD) Close Value (USD) Net Change (USD)"
-_ASSET_ROW = re.compile(rf"^[A-Z0-9.]+ \w+ {_NUM} (?:{_NUM}|-) ({_NUM}) {_NUM} (?:{_NUM}|-) ({_NUM}) (?:{_NUM}|-)$")
+_ASSET_ROW = re.compile(rf"^([A-Z0-9.]+) \w+ {_NUM} (?:{_NUM}|-) ({_NUM}) ({_NUM}) (?:{_NUM}|-) ({_NUM}) (?:{_NUM}|-)$")
 _TOTAL = re.compile(rf"^Total ({_NUM}) ({_NUM}) (?:{_NUM}|-)$")
 _ROW_DATE = re.compile(r"^(\d{4}-\d\d-\d\d) ")
 _CASH_MOVE = re.compile(rf"^(Deposit|Withdrawal) USD ({_NUM}) {_NUM} {_NUM} {_NUM} (\S+)$")
+
+
+# Common coins; any other is shown by its symbol.
+_NAMES = {
+    "ADA": "Cardano", "AVAX": "Avalanche", "BCH": "Bitcoin Cash", "BTC": "Bitcoin", "DOGE": "Dogecoin", "DOT": "Polkadot",
+    "ETH": "Ethereum", "LINK": "Chainlink", "LTC": "Litecoin", "SOL": "Solana", "TRX": "Tron", "XLM": "Stellar",
+    "DAI": "Dai", "PYUSD": "PayPal USD", "USD": "US dollars", "USDC": "USD Coin", "USDG": "Global Dollar", "USDT": "Tether",
+}
+_CASH = {"DAI", "PYUSD", "USD", "USDC", "USDG", "USDT"}
 
 
 def _num(token: str) -> float:
@@ -63,13 +73,16 @@ def parse_text(text: str) -> ParseResult:
     except ValueError:
         raise StatementParseError("no portfolio table") from None
     open_sum = close_sum = 0.0
+    assets: dict[str, tuple[float, float]] = {}  # symbol -> quantity, value
     total = None
     for line in lines[start + 1 :]:
         if total := _TOTAL.match(line):
             break
         if row := _ASSET_ROW.match(line):
-            open_sum += _num(row[1])
-            close_sum += _num(row[2])
+            open_sum += _num(row[2])
+            close_sum += _num(row[4])
+            quantity, value = assets.get(row[1], (0.0, 0.0))
+            assets[row[1]] = quantity + _num(row[3]), value + _num(row[4])
     if total is None:
         raise StatementParseError("portfolio table has no Total row")
     open_value, close_value = _num(total[1]), _num(total[2])
@@ -90,6 +103,13 @@ def parse_text(text: str) -> ParseResult:
             balances=[
                 BalanceSnapshot(account_id=ACCOUNT_ID, date=opening, balance=round(open_value, 2)),
                 BalanceSnapshot(account_id=ACCOUNT_ID, date=closing, balance=round(close_value, 2)),
+            ],
+            holdings=[
+                Holding(account_id=ACCOUNT_ID, date=closing, symbol=symbol, name=_NAMES.get(symbol, symbol),
+                        kind=HoldingKind.CASH if symbol in _CASH else HoldingKind.CRYPTO,
+                        quantity=quantity, price=value / quantity, value=value)
+                for symbol, (quantity, value) in assets.items()
+                if quantity > 0
             ],
             transactions=[
                 Transaction(

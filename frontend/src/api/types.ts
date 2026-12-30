@@ -180,3 +180,45 @@ export interface Fire {
   /** What all investments were worth at each month's end, then on as_of. */
   history: DatedAmount[]
 }
+
+// Mirrors backend/app/services/holdings.py
+
+export interface HeldNow {
+  symbol: string
+  name: string
+  kind: 'stock' | 'etf' | 'fund' | 'crypto' | 'cash'
+  quantity: number
+  price: number
+  value: number
+  /** Part of the account's value, 0 to 1. */
+  share: number
+  /** null when the statement gives no cost, as for cash. */
+  cost: number | null
+  gain: number | null
+  yearly_income: number
+  /** From every statement that lists it; empty for cash. */
+  values: DatedAmount[]
+  costs: DatedAmount[]
+}
+
+export interface AccountHoldings {
+  id: string
+  name: string
+  institution: string
+  as_of: string
+  type: AccountType
+  /** Cash included. */
+  value: number
+  /** What cost, gain and costs are about: the holdings, or the money put into the account when they have no costs. */
+  basis: 'cost' | 'put_in'
+  cost: number | null
+  gain: number | null
+  yearly_income: number
+  holdings: HeldNow[]
+  values: DatedAmount[]
+  costs: DatedAmount[]
+}
+
+export interface Holdings {
+  accounts: AccountHoldings[]
+}

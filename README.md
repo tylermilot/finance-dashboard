@@ -71,6 +71,12 @@ account to see its own graph. An account with only a balance or two (such as one
 them as dots, since the path between them is unknown. The graph for all accounts adds them up at each month's end,
 estimating the days between two balances. Before an account's first balance it uses the money put in.
 
+### Holdings
+The Holdings panel lists what an investment account holds as of its newest statement: shares, value, cost and gain.
+Pick the account with the buttons, and click a holding to see its own graph. The Fidelity and Kraken parsers read
+holdings; for an account typed into `manual`, add them there (format in `backend/app/account_settings.py`). When a
+statement gives no costs, the account is compared with the money put in.
+
 ### FIRE
 The FIRE panel estimates when your investments could cover your spending. It starts from what you spent and invested
 over the last 12 full months; type over any number to try another. What you type is kept in your browser only. The math

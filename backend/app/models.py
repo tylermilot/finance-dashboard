@@ -125,6 +125,31 @@ class W2(BaseModel):
     retirement_roth: float
 
 
+class HoldingKind(StrEnum):
+    STOCK = "stock"
+    ETF = "etf"
+    FUND = "fund"
+    CRYPTO = "crypto"
+    CASH = "cash"
+
+
+class Holding(BaseModel):
+    """One investment inside an account, as one statement shows it."""
+
+    account_id: str
+    date: date
+    symbol: str
+    name: str
+    kind: HoldingKind
+    quantity: float
+    price: float
+    value: float
+    # What was paid for it, reinvested dividends included. None when the statement doesn't say.
+    cost: float | None = None
+    # The broker's estimate of a year's dividends.
+    yearly_income: float = 0.0
+
+
 class FinanceData(BaseModel):
     """Everything parsed from statements; what the local store saves."""
 
@@ -134,3 +159,4 @@ class FinanceData(BaseModel):
     paychecks: list[Paycheck] = []
     retirement_contributions: list[RetirementContribution] = []
     w2s: list[W2] = []
+    holdings: list[Holding] = []

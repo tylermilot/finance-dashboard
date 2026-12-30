@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from app.models import AccountType
+from app.models import AccountType, HoldingKind
 from app.parsing.base import StatementParseError
 from app.parsing.kraken import parse_text
 
@@ -39,6 +39,17 @@ def test_reads_opening_and_closing_portfolio_value():
     [account] = data.accounts
     assert (account.id, account.type) == ("kraken-crypto", AccountType.CRYPTO)
     assert [(b.date, b.balance) for b in data.balances] == [(date(2030, 1, 2), 100.0), (date(2030, 3, 31), 200.0)]
+
+
+def test_adds_an_asset_up_over_its_wallets():
+    text = STATEMENT.replace("Total 100.0000 200.0000", "ETH Spot 0 - 0 0.1 500.00 50.0000 +50.0000\nUSDC Spot 0 - 0 5 1.00 5.0000 +5.0000\nTotal 100.0000 255.0000")
+    holdings = parse_text(text).data.holdings
+    assert [(h.symbol, h.name, h.kind, h.quantity, h.value, h.cost) for h in holdings] == [
+        ("BTC", "Bitcoin", HoldingKind.CRYPTO, 0.001, 50.0, None),
+        ("ETH", "Ethereum", HoldingKind.CRYPTO, 0.2, 200.0, None),
+        ("USDC", "USD Coin", HoldingKind.CASH, 5.0, 5.0, None),
+    ]
+    assert holdings[1].price == 1000.0 and holdings[0].date == date(2030, 3, 31)
 
 
 def test_only_usd_deposits_and_withdrawals_are_transactions():
