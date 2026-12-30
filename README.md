@@ -68,7 +68,8 @@ category `Take Home > Investments` to cover the time before that statement is ou
 
 The Investments panel compares what you put into each account with what it is worth. Click an
 account to see its own graph. An account with only a balance or two (such as one typed into `manual`) shows
-them as dots, since the path between them is unknown.
+them as dots, since the path between them is unknown. The graph for all accounts adds them up at each month's end,
+estimating the days between two balances. Before an account's first balance it uses the money put in.
 
 ### FIRE
 The FIRE panel estimates when your investments could cover your spending. It starts from what you spent and invested
