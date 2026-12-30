@@ -99,6 +99,14 @@ def test_instant_transfer_fee_is_its_own_transaction():
     ]
 
 
+def test_payout_from_a_card_into_the_balance_counts():
+    payout = row(ID="4", Datetime="2030-01-08T12:00:00", Type="Card Payment", Status="Complete", Note="Payout",
+                 From="Card Payment", To="Jane Sample", Amount_total="+ $7.00",
+                 Funding_Source="Card Payment", Destination="Venmo balance")
+    transactions = parse_rows(statement("$32.00", (payout,)), closing=date(2030, 1, 31)).data.transactions
+    assert (transactions[-1].description, transactions[-1].amount) == ("Venmo Card Payment: Payout", 7.00)
+
+
 def test_rejects_rows_that_do_not_match_the_balance():
     with pytest.raises(StatementParseError, match="balance moved"):
         parse_rows(statement(end_balance="$99.00"), closing=date(2030, 1, 31))
