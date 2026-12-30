@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import earnings, investments, networth, spending, subscriptions
+from app.api import earnings, fire, investments, networth, spending, subscriptions
 from app.config import load_settings
 
 
@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
     app.include_router(subscriptions.router)
     app.include_router(earnings.router)
     app.include_router(investments.router)
+    app.include_router(fire.router)
     return app
 
 

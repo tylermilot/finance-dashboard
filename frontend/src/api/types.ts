@@ -165,3 +165,18 @@ export interface Subscriptions {
   /** Same amount three months running, and not on the list. */
   possible: { description: string; price: number; last: string }[]
 }
+
+// Mirrors backend/app/services/fire.py
+
+export interface Fire {
+  as_of: string | null
+  invested: number
+  /** The last 12 full months, which the yearly amounts cover. */
+  year_from: string | null
+  year_to: string | null
+  yearly_spending: number
+  added_by_you: number
+  added_by_employer: number
+  /** What all investments were worth at each month's end, then on as_of. */
+  history: DatedAmount[]
+}

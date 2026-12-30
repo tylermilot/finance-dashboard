@@ -76,6 +76,7 @@ def _month(i: int) -> tuple[int, int]:
 
 # Made-up investing: (account, first deposit, monthly deposit after that).
 _INVESTING = (("mock-brokerage", 22_000.00, 250.00), ("mock-roth", 10_000.00, 350.00), ("mock-crypto", 2_500.00, 0.00))
+_OWN_401K = 30_000.00
 
 
 def _investment_deposits() -> list[Transaction]:
@@ -99,6 +100,10 @@ def _investment_history() -> list[BalanceSnapshot]:
             wobble = ((i * 5) % 7 - 3) * 0.06  # deterministic
             value = first + monthly * (i + 1) + gain * ((i + 1) / _MONTHS + wobble)
             out.append(BalanceSnapshot(account_id=account, date=date(*_month(i), 28), balance=round(value, 2)))
+    # The 401(k) sends quarterly statements; it climbs from its opening amount.
+    for q, i in enumerate(range(2, _MONTHS - 1, 3), start=1):
+        value = _OWN_401K + (final["mock-401k"] - _OWN_401K) * q / 8
+        out.append(BalanceSnapshot(account_id="mock-401k", date=date(*_month(i), 28), balance=round(value, 2)))
     return out
 
 
@@ -173,7 +178,7 @@ class MockDataSource:
         # Your own contributions as one opening amount, and a yearly employer match each February.
         return [
             RetirementContribution(id="mock-own", account_id="mock-401k", date=date(2024, 12, 31),
-                                   by=ContributionBy.YOU, source="PRE-TAX", amount=30_000.00),
+                                   by=ContributionBy.YOU, source="PRE-TAX", amount=_OWN_401K),
         ] + [
             RetirementContribution(id=f"mock-match-{y}", account_id="mock-401k", date=date(y, 2, 14),
                                    by=ContributionBy.EMPLOYER, source="EMPLOYER MATCH", amount=amount)
