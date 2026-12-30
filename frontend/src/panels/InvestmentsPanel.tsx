@@ -117,7 +117,7 @@ function Graph({ data, selected, onClear }: { data: Investments; selected?: Inve
           <p className="muted small">
             {selected
               ? values.length < 3 && 'Dots mark the only balances on record for this account.'
-              : 'The dot is what all accounts are worth now. Click an account above to see its own graph.'}
+              : 'All accounts added up at each month’s end, estimated between statements. Click an account above to see its own graph.'}
           </p>
         </>
       )}

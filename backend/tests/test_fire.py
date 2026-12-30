@@ -65,7 +65,7 @@ def test_history_adds_up_every_account_at_each_month_end():
     assert [(p.date, p.amount) for p in got.history] == [
         (date(2030, 12, 31), 600.0),  # no plan balance yet: the money put in stands in
         (date(2031, 1, 31), 710.0),
-        (date(2031, 2, 28), 1066.0),  # plan 900 put in; stocks 28 of the 59 days from 110 to 228
+        (date(2031, 2, 28), 1092.27),  # plan 900 put in; stocks 150 put in, gain 28 of 59 days from 10 to 78
         (date(2031, 3, 31), 1228.0),
     ]
     assert (got.as_of, got.invested) == (date(2031, 3, 31), 1228.0)

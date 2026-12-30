@@ -53,7 +53,11 @@ def test_series_for_each_account_and_for_all_together():
     assert pairs(by["plan"].put_in_history) == [(2, 800.0)]  # both contributions landed on one day
     assert by["unknown"].values == [] == by["unknown"].put_in_history
     assert pairs(got.put_in_history) == [(1, 100.0), (2, 900.0), (3, 1100.0)]
-    assert pairs(got.values) == [(3, 1330.0)]
+    # Month ends, then the latest day. January: 90 is due Feb 28, so 3 of 31 days down from 100.
+    # February: the plan has no balance yet, so the 800 put in stands in.
+    assert [(p.date, p.amount) for p in got.values] == [
+        (date(2030, 1, 31), 99.03), (date(2030, 2, 28), 890.0), (date(2030, 3, 28), 1330.0),
+    ]
 
 
 def test_mock_data_has_a_known_gain_for_every_account():
@@ -61,3 +65,13 @@ def test_mock_data_has_a_known_gain_for_every_account():
     got = compute_investments(MockDataSource())
     assert len(got.accounts) == 4 and all(a.gain is not None for a in got.accounts)
     assert sum(len(a.values) > 12 for a in got.accounts) == 2
+
+
+def test_a_deposit_between_two_balances_counts_from_its_own_day():
+    data = FinanceData(
+        accounts=[account("plan", AccountType.RETIREMENT)],
+        balances=[balance("plan", 1, 0.0), balance("plan", 4, 1000.0)],
+        retirement_contributions=[contribution(1, ContributionBy.EMPLOYER, 1000.0)],  # Feb 14
+    )
+    got = compute_investments(RealDataSource(data))
+    assert [p.amount for p in got.values] == [0.0, 1000.0, 1000.0, 1000.0]

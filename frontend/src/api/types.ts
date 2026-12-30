@@ -130,7 +130,7 @@ export interface Investments {
   value: number
   put_in: number
   gain: number
-  /** All accounts together: only today's value is known. */
+  /** All accounts together at each month's end, worked out from the balances on record. */
   values: DatedAmount[]
   put_in_history: DatedAmount[]
   accounts: InvestmentAccount[]
