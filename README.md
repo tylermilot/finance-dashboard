@@ -3,7 +3,9 @@ One place to look at my net worth and spending habits.
 
 Runs locally only. A Python (FastAPI) backend serves the data. A React
 (Vite + TypeScript) frontend shows it in the browser. A switch at the top
-flips every panel between made-up mock data and real data.
+flips every panel between made-up mock data and real data. A second
+switch picks light or dark mode; until you use it, the dashboard follows your
+system.
 
 ## Data privacy
 Real statements stay outside this repo. Point the backend at them with the

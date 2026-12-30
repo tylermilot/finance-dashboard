@@ -1,4 +1,5 @@
 import { SourceToggle } from './components/SourceToggle'
+import { ThemeToggle } from './components/ThemeToggle'
 import { DataSourceProvider } from './context/DataSourceContext'
 import { EarningsPanel } from './panels/EarningsPanel'
 import { FirePanel } from './panels/FirePanel'
@@ -16,7 +17,10 @@ export default function App() {
     <DataSourceProvider>
       <header className="topbar">
         <h1>Finance Dashboard</h1>
-        <SourceToggle />
+        <div className="toggles">
+          <ThemeToggle />
+          <SourceToggle />
+        </div>
       </header>
       <main className="panels">
         {PANELS.map((PanelComponent) => (
