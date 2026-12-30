@@ -13,6 +13,8 @@ RULES: list[Rule] = [
         account_type=AccountType.CREDIT_CARD,
         direction="in",
     ),
+    # Venmo to or from your own bank (descriptions from the Venmo parser).
+    Rule(match=r"^Venmo transfer (to|from) bank$", category="Transfer"),
 ]
 
 # Bank category labels (e.g. from a card's transaction export) that map cleanly.
