@@ -18,6 +18,9 @@ Balances: the portfolio's USD value at the start and end of the period; asset
 values must add up to the Total row. Transactions: only USD deposits and
 withdrawals, money moving between Kraken and a bank. Trades, rewards and
 bonuses stay inside the account and show up in its value.
+
+You pick the period when downloading, so statements can overlap. Each deposit's
+id comes from Kraken's own reference, so it counts once.
 """
 
 import re
@@ -37,7 +40,7 @@ _PORTFOLIO_HEADER = "Asset Wallet Open Qty Open Price (USD) Open Value (USD) Clo
 _ASSET_ROW = re.compile(rf"^[A-Z0-9.]+ \w+ {_NUM} (?:{_NUM}|-) ({_NUM}) {_NUM} (?:{_NUM}|-) ({_NUM}) (?:{_NUM}|-)$")
 _TOTAL = re.compile(rf"^Total ({_NUM}) ({_NUM}) (?:{_NUM}|-)$")
 _ROW_DATE = re.compile(r"^(\d{4}-\d\d-\d\d) ")
-_CASH_MOVE = re.compile(rf"^(Deposit|Withdrawal) USD ({_NUM}) {_NUM} {_NUM} {_NUM} \S+$")
+_CASH_MOVE = re.compile(rf"^(Deposit|Withdrawal) USD ({_NUM}) {_NUM} {_NUM} {_NUM} (\S+)$")
 
 
 def _num(token: str) -> float:
@@ -78,7 +81,7 @@ def parse_text(text: str) -> ParseResult:
         day, move = _ROW_DATE.match(line), _CASH_MOVE.match(lines[i + 1])
         if day and move:
             amount = abs(_num(move[2])) * (1 if move[1] == "Deposit" else -1)
-            rows.append((date.fromisoformat(day[1]), f"Kraken USD {move[1].lower()}", amount))
+            rows.append((date.fromisoformat(day[1]), f"Kraken USD {move[1].lower()}", amount, move[3]))
 
     account = Account(id=ACCOUNT_ID, name="Kraken", institution=INSTITUTION, type=AccountType.CRYPTO)
     return ParseResult(
@@ -90,13 +93,13 @@ def parse_text(text: str) -> ParseResult:
             ],
             transactions=[
                 Transaction(
-                    id=transaction_id(ACCOUNT_ID, day, description, round(amount, 2), seq),
+                    id=transaction_id(ACCOUNT_ID, day, f"{description}|{reference}", round(amount, 2), 0),
                     account_id=ACCOUNT_ID,
                     date=day,
                     description=description,
                     amount=round(amount, 2),
                 )
-                for seq, (day, description, amount) in enumerate(rows)
+                for day, description, amount, reference in rows
             ],
         )
     )
@@ -105,6 +108,7 @@ def parse_text(text: str) -> ParseResult:
 class KrakenParser:
     name = "kraken"
     patterns = ("kraken-*statement*.pdf",)
+    statements_overlap = True
 
     def parse(self, path: Path) -> ParseResult:
         return parse_text(pdf_text(path))

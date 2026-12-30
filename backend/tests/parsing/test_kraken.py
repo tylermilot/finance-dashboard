@@ -47,6 +47,14 @@ def test_only_usd_deposits_and_withdrawals_are_transactions():
     assert (withdrawal.date, withdrawal.amount) == (date(2030, 3, 1), -25.0)
 
 
+def test_a_deposit_has_the_same_id_in_statements_that_overlap():
+    head, rows = STATEMENT.split("2030-01-03 Spot\nDeposit")
+    later = head + "2030-02-10" + rows.split("2030-02-10", 1)[1]
+    _, withdrawal = parse_text(STATEMENT).data.transactions
+    [same] = parse_text(later).data.transactions
+    assert same.id == withdrawal.id
+
+
 def test_rejects_assets_that_do_not_add_up():
     broken = STATEMENT.replace("Total 100.0000 200.0000", "Total 100.0000 999.0000")
     with pytest.raises(StatementParseError, match="Total row"):

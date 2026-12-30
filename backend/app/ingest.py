@@ -47,6 +47,7 @@ def ingest(
     merged = FinanceData()
     paycheck_ids: set[str] = set()
     contribution_ids: set[str] = set()
+    overlap_ids: set[str] = set()
     reports = []
 
     for parser in parsers:
@@ -61,7 +62,13 @@ def ingest(
                 report.failures.append(f"{rel}: {exc}")
                 continue
             keys = [(b.account_id, b.date) for b in result.data.balances]
-            duplicate_of = next((statements[k] for k in keys if k in statements), None)
+            if getattr(parser, "statements_overlap", False):
+                result.data.balances = [b for b in result.data.balances if (b.account_id, b.date) not in statements]
+                result.data.transactions = [t for t in result.data.transactions if t.id not in overlap_ids]
+                overlap_ids.update(t.id for t in result.data.transactions)
+                duplicate_of = None
+            else:
+                duplicate_of = next((statements[k] for k in keys if k in statements), None)
             if duplicate_of is not None:
                 report.warnings.append(f"{rel}: skipped, same statement as {duplicate_of}")
                 continue
