@@ -3,8 +3,9 @@ import { useState } from 'react'
 import type { InvestmentAccount, Investments } from '../api/types'
 import { useApi } from '../api/useApi'
 import { InvestmentChart } from '../charts/InvestmentChart'
+import { Gain } from '../components/Gain'
 import { Panel } from '../components/Panel'
-import { formatChange, formatDate, formatMoney, formatPercent } from '../lib/format'
+import { formatDate, formatMoney } from '../lib/format'
 
 export function InvestmentsPanel() {
   const state = useApi<Investments>('/api/investments')
@@ -27,7 +28,7 @@ export function InvestmentsPanel() {
                 <dt>Put in</dt>
                 <dd>{formatMoney(data.put_in)}</dd>
                 <dt>Gain</dt>
-                <dd><Gain gain={data.gain} putIn={data.put_in} /></dd>
+                <dd><Gain gain={data.gain} paid={data.put_in} /></dd>
               </dl>
             </div>
             <AccountsTable
@@ -40,15 +41,6 @@ export function InvestmentsPanel() {
         )
       }
     </Panel>
-  )
-}
-
-function Gain({ gain, putIn }: { gain: number; putIn: number }) {
-  return (
-    <span className={gain < 0 ? 'negative' : 'positive'}>
-      {formatChange(gain)}
-      {putIn > 0 && ` (${gain < 0 ? '−' : '+'}${formatPercent(Math.abs(gain) / putIn)})`}
-    </span>
   )
 }
 
@@ -87,7 +79,7 @@ function AccountsTable({ accounts, selected, onSelect }: TableProps) {
                 )}
               </td>
               <td className="num">{formatMoney(a.value)}</td>
-              <td className="num">{a.gain === null || a.put_in === null ? '–' : <Gain gain={a.gain} putIn={a.put_in} />}</td>
+              <td className="num">{a.gain === null || a.put_in === null ? '–' : <Gain gain={a.gain} paid={a.put_in} />}</td>
             </tr>
           ))}
         </tbody>

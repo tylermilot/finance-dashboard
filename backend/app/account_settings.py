@@ -115,5 +115,6 @@ def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:
             "balances": [moved(b) for b in data.balances],
             "transactions": [moved(t) for t in data.transactions],
             "retirement_contributions": [moved(c) for c in data.retirement_contributions],
+            "holdings": [moved(h) for h in data.holdings],
         }
     )

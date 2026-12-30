@@ -3,8 +3,8 @@
 from datetime import date
 
 from app.models import (
-    Account, AccountType, BalanceSnapshot, ContributionBy, Paycheck, PayItem, PayItemKind, RetirementContribution,
-    Transaction,
+    Account, AccountType, BalanceSnapshot, ContributionBy, Holding, HoldingKind, Paycheck, PayItem, PayItemKind,
+    RetirementContribution, Transaction,
 )
 from app.subscriptions import Subscription
 
@@ -107,6 +107,36 @@ def _investment_history() -> list[BalanceSnapshot]:
     return out
 
 
+# What the mock brokerage holds: (symbol, name, kind, part of the value, part of the cost, first price, yield).
+_HELD: list[tuple[str, str, HoldingKind, float, float, float, float]] = [
+    ("SMPLX", "Sample Total Market Index Fund", HoldingKind.FUND, 0.46, 0.45, 120.00, 0.011),
+    ("SMGRO", "Sample Growth ETF", HoldingKind.ETF, 0.24, 0.22, 85.00, 0.004),
+    ("ACMEQ", "Acme Rockets Inc", HoldingKind.STOCK, 0.17, 0.12, 210.00, 0.0),
+    ("SODAQ", "Sample Soda Co", HoldingKind.STOCK, 0.12, 0.20, 64.00, 0.031),
+]
+
+
+def _holdings() -> list[Holding]:
+    """Month by month, always adding up to the brokerage account's balance. The rest is cash."""
+    account, first, monthly = _INVESTING[0]
+    out = []
+    balances = [b for b in _investment_history() if b.account_id == account]
+    balances.append(BalanceSnapshot(account_id=account, date=_AS_OF, balance=dict((a.id, b) for a, b in _ACCOUNTS)[account]))
+    for i, b in enumerate(balances):
+        put_in = first + monthly * (i + 1)
+        left = b.balance
+        for symbol, name, kind, value_part, cost_part, first_price, dividend in _HELD:
+            value, cost = round(b.balance * value_part, 2), round(put_in * cost_part, 2)
+            quantity = round(cost / first_price, 3)
+            left -= value
+            out.append(Holding(account_id=account, date=b.date, symbol=symbol, name=name, kind=kind, quantity=quantity,
+                               price=round(value / quantity, 4), value=value, cost=cost, yearly_income=round(value * dividend, 2)))
+        cash = round(left, 2)
+        out.append(Holding(account_id=account, date=b.date, symbol="CASHX", name="Sample Money Market", kind=HoldingKind.CASH,
+                           quantity=cash, price=1.0, value=cash, yearly_income=round(cash * 0.035, 2)))
+    return out
+
+
 def _transactions() -> list[Transaction]:
     out = _investment_deposits()
     for i in range(_MONTHS):
@@ -184,6 +214,9 @@ class MockDataSource:
                                    by=ContributionBy.EMPLOYER, source="EMPLOYER MATCH", amount=amount)
             for y, amount in ((2025, 3_480.00), (2026, 3_620.00))
         ]
+
+    def holdings(self) -> list[Holding]:
+        return _holdings()
 
     def subscriptions(self) -> list[Subscription]:
         return _SUBSCRIPTIONS

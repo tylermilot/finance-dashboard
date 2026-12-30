@@ -90,6 +90,7 @@ def ingest(
                 c for c in result.data.retirement_contributions if c.id not in contribution_ids
             )
             contribution_ids.update(c.id for c in result.data.retirement_contributions)
+            merged.holdings.extend(result.data.holdings)
             # The same W-2 saved twice counts once.
             merged.w2s.extend(w for w in result.data.w2s if w not in merged.w2s)
 
@@ -98,6 +99,7 @@ def ingest(
     merged.transactions.sort(key=lambda t: (t.date, t.account_id))
     merged.paychecks.sort(key=lambda p: p.pay_date)
     merged.retirement_contributions.sort(key=lambda c: c.date)
+    merged.holdings.sort(key=lambda h: (h.account_id, h.date))
     merged.w2s.sort(key=lambda w: w.year)
     return merged, reports
 

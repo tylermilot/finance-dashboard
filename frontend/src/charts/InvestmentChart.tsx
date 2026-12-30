@@ -36,10 +36,12 @@ interface Props {
   name: string
   values: DatedAmount[]
   putIn: DatedAmount[]
+  /** What to call the second line. */
+  putInLabel?: string
 }
 
 /** What investments were worth over time against the money put in. */
-export function InvestmentChart({ name, values, putIn }: Props) {
+export function InvestmentChart({ name, values, putIn, putInLabel = 'Put in' }: Props) {
   const tooltip = useTooltip()
   const [active, setActive] = useState<string | null>(null)
   const hasLine = values.length >= MIN_LINE
@@ -72,7 +74,7 @@ export function InvestmentChart({ name, values, putIn }: Props) {
       <>
         <strong>{formatDate(date)}</strong>
         {value !== undefined && <div><span className="line-key value-key" /> Worth {formatMoney(value)}</div>}
-        <div><span className="line-key put-in-key" /> Put in {formatMoney(paid)}</div>
+        <div><span className="line-key put-in-key" /> {putInLabel} {formatMoney(paid)}</div>
         {value !== undefined && <div>Gain {formatChange(value - paid)}</div>}
       </>,
     )
@@ -85,7 +87,7 @@ export function InvestmentChart({ name, values, putIn }: Props) {
         viewBox={`0 0 ${W} ${H}`}
         className="lines"
         role="img"
-        aria-label={`${name}, ${formatDate(from)} to ${formatDate(to)}: worth ${formatWholeMoney(last.amount)}, ${formatWholeMoney(amountOn(putIn, to))} put in.`}
+        aria-label={`${name}, ${formatDate(from)} to ${formatDate(to)}: worth ${formatWholeMoney(last.amount)}, ${putInLabel.toLowerCase()} ${formatWholeMoney(amountOn(putIn, to))}.`}
       >
         {ticks.map((t) => (
           <g key={t}>

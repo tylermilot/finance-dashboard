@@ -70,6 +70,10 @@ The Investments panel compares what you put into each account with what it is wo
 account to see its own graph. An account with only a balance or two (such as one typed into `manual`) shows
 them as dots, since the path between them is unknown.
 
+### Holdings
+The Holdings panel lists what each brokerage account holds as of its newest statement: shares, value, cost and gain.
+Click a holding to see its worth against its cost over time. Only the Fidelity parser reads holdings so far.
+
 ### FIRE
 The FIRE panel estimates when your investments could cover your spending. It starts from what you spent and invested
 over the last 12 full months; type over any number to try another. What you type is kept in your browser only. The math

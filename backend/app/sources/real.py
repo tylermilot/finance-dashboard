@@ -2,7 +2,7 @@
 
 from app import store, subscriptions
 from app.config import load_settings
-from app.models import Account, BalanceSnapshot, FinanceData, Paycheck, RetirementContribution, Transaction
+from app.models import Account, BalanceSnapshot, FinanceData, Holding, Paycheck, RetirementContribution, Transaction
 from app.subscriptions import Subscription
 
 
@@ -25,6 +25,9 @@ class RealDataSource:
 
     def retirement_contributions(self) -> list[RetirementContribution]:
         return self._data.retirement_contributions
+
+    def holdings(self) -> list[Holding]:
+        return self._data.holdings
 
     def subscriptions(self) -> list[Subscription]:
         if self._subscriptions is not None:
