@@ -118,10 +118,11 @@ h1, h2 { margin: 0; }
 
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
 .controls label { display: grid; gap: 4px; font-size: 0.8rem; }
-.controls select {
+.controls select, .controls input {
   font: inherit; font-size: 0.9rem; color: var(--text); background: var(--surface);
   border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-width: 120px;
 }
+.controls input { width: 150px; }
 .controls select:disabled { opacity: 0.5; }
 .segmented { margin-left: auto; display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .segmented button {
@@ -214,3 +215,6 @@ h1, h2 { margin: 0; }
 .lines .value-dot { fill: var(--series-1); }
 .lines .put-in-dot { fill: var(--muted); }
 .lines .end-label { font-size: 13px; font-weight: 600; fill: var(--text); }
+.lines .projected { stroke-dasharray: 6 6; }
+.lines .target-line { stroke: var(--text); stroke-width: 1px; }
+.projected-key { background: repeating-linear-gradient(90deg, var(--series-1) 0 4px, transparent 4px 6px); }

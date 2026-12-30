@@ -70,6 +70,11 @@ The Investments panel compares what you put into each account with what it is wo
 account to see its own graph. An account with only a balance or two (such as one typed into `manual`) shows
 them as dots, since the path between them is unknown.
 
+### FIRE
+The FIRE panel estimates when your investments could cover your spending. It starts from what you spent and invested
+over the last 12 full months; type over any number to try another. What you type is kept in your browser only. The math
+is in `frontend/src/lib/fire.ts` (`npm test` in `frontend/` checks it).
+
 ### Subscriptions
 List your subscriptions in `data/subscriptions.json` (gitignored; format in `backend/app/subscriptions.py`): a name,
 the text to look for in the statement, and `"every": "year"` for yearly ones. The panel works out the price, the next
