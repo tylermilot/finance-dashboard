@@ -186,13 +186,13 @@ export interface Fire {
 export interface HeldNow {
   symbol: string
   name: string
-  kind: 'stock' | 'etf' | 'fund' | 'cash'
+  kind: 'stock' | 'etf' | 'fund' | 'crypto' | 'cash'
   quantity: number
   price: number
   value: number
   /** Part of the account's value, 0 to 1. */
   share: number
-  /** null for cash. */
+  /** null when the statement gives no cost, as for cash. */
   cost: number | null
   gain: number | null
   yearly_income: number
@@ -206,13 +206,15 @@ export interface AccountHoldings {
   name: string
   institution: string
   as_of: string
-  /** Cash included; cost and gain cover the holdings with a known cost. */
+  type: AccountType
+  /** Cash included. */
   value: number
-  cost: number
-  gain: number
+  /** What cost, gain and costs are about: the holdings, or the money put into the account when they have no costs. */
+  basis: 'cost' | 'put_in'
+  cost: number | null
+  gain: number | null
   yearly_income: number
   holdings: HeldNow[]
-  /** Everything with a known cost, added up for each statement. */
   values: DatedAmount[]
   costs: DatedAmount[]
 }

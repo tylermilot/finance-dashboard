@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from app import account_settings
 from app.account_settings import AccountSettings
 from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Transaction
@@ -67,3 +69,16 @@ def test_manual_balance_does_not_override_a_parsed_statement():
     merged = account_settings.apply(DATA, AccountSettings.model_validate({"manual": [manual]}))
     assert [a.id for a in merged.accounts] == ["old", "new"]
     assert [(b.date.month, b.balance) for b in merged.balances if b.account_id == "new"] == [(2, 0.0), (3, 5.0)]
+
+
+def test_manual_holdings_must_add_up_to_that_days_balance():
+    holding = {"date": "2030-01-31", "symbol": "SMPLX", "name": "Sample Fund", "kind": "fund", "quantity": 10, "price": 100, "value": 1000}
+    manual = {"id": "manual-401k", "name": "401(k)", "institution": "Sample", "type": "retirement",
+              "balances": [{"date": "2030-01-31", "balance": 1000.0}], "holdings": [holding]}
+    settings = AccountSettings.model_validate({"manual": [manual]})
+    merged = account_settings.apply(DATA, settings)
+    assert [(h.account_id, h.symbol, h.value, h.cost) for h in merged.holdings] == [("manual-401k", "SMPLX", 1000.0, None)]
+    assert account_settings.apply(merged, settings).holdings == merged.holdings  # applied twice, added once
+
+    with pytest.raises(ValueError, match="add up to 900.00"):
+        AccountSettings.model_validate({"manual": [manual | {"holdings": [holding | {"value": 900}]}]})

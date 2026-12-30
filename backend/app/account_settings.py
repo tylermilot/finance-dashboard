@@ -9,7 +9,9 @@ accounts lives here. Example:
       "folders": {"chase": ["Cards/Chase"]},
       "manual": [
         {"id": "manual-401k", "name": "401(k)", "institution": "Sample Brokerage",
-         "type": "retirement", "balances": [{"date": "2030-01-31", "balance": 1000.0}]}
+         "type": "retirement", "balances": [{"date": "2030-01-31", "balance": 1000.0}],
+         "holdings": [{"date": "2030-01-31", "symbol": "SMPLX", "name": "Sample Index Fund", "kind": "fund",
+                       "quantity": 10, "price": 100.0, "value": 1000.0}]}
       ]
     }
 
@@ -25,16 +27,17 @@ parser not listed here reads FINANCES_DIR/<parser name>/.
 
 manual: accounts with no parseable statement (e.g. a screenshot of a web
 page), with balances typed in by hand. A balance on a date a parsed statement
-already covers is ignored.
+already covers is ignored. holdings are optional; each date's values must add up to
+the balance typed in for that date.
 """
 
 import json
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
-from app.models import Account, BalanceSnapshot, FinanceData
+from app.models import Account, BalanceSnapshot, FinanceData, Holding, HoldingKind
 
 FILENAME = "accounts.json"
 
@@ -44,8 +47,29 @@ class ManualBalance(BaseModel):
     balance: float
 
 
+class ManualHolding(BaseModel):
+    date: date
+    symbol: str
+    name: str
+    kind: HoldingKind
+    quantity: float
+    price: float
+    value: float
+    cost: float | None = None
+
+
 class ManualAccount(Account):
     balances: list[ManualBalance] = []
+    holdings: list[ManualHolding] = []
+
+    @model_validator(mode="after")
+    def _holdings_add_up(self):
+        balances = {b.date: b.balance for b in self.balances}
+        for day in {h.date for h in self.holdings}:
+            total = sum(h.value for h in self.holdings if h.date == day)
+            if abs(total - balances.get(day, 0)) > 0.005:
+                raise ValueError(f"{self.id}: holdings on {day} add up to {total:.2f}, not that day's balance")
+        return self
 
 
 class AccountSettings(BaseModel):
@@ -86,18 +110,24 @@ def _add_manual(data: FinanceData, settings: AccountSettings) -> FinanceData:
         return data
     ids = {a.id for a in data.accounts}
     known = {(b.account_id, b.date) for b in data.balances}
-    accounts, balances = list(data.accounts), list(data.balances)
+    has_holdings = {(h.account_id, h.date) for h in data.holdings}
+    accounts, balances, holdings = list(data.accounts), list(data.balances), list(data.holdings)
     for manual in settings.manual:
         if manual.id not in ids:
-            accounts.append(Account(**manual.model_dump(exclude={"balances"})))
+            accounts.append(Account(**manual.model_dump(exclude={"balances", "holdings"})))
             ids.add(manual.id)
         balances += [
             BalanceSnapshot(account_id=manual.id, date=b.date, balance=b.balance)
             for b in manual.balances
             if (manual.id, b.date) not in known
         ]
+        holdings += [
+            Holding(account_id=manual.id, **h.model_dump())
+            for h in manual.holdings
+            if (manual.id, h.date) not in has_holdings
+        ]
     balances.sort(key=lambda b: (b.account_id, b.date))
-    return data.model_copy(update={"accounts": accounts, "balances": balances})
+    return data.model_copy(update={"accounts": accounts, "balances": balances, "holdings": holdings})
 
 
 def _merge(data: FinanceData, settings: AccountSettings) -> FinanceData:

@@ -107,33 +107,57 @@ def _investment_history() -> list[BalanceSnapshot]:
     return out
 
 
-# What the mock brokerage holds: (symbol, name, kind, part of the value, part of the cost, first price, yield).
-_HELD: list[tuple[str, str, HoldingKind, float, float, float, float]] = [
-    ("SMPLX", "Sample Total Market Index Fund", HoldingKind.FUND, 0.46, 0.45, 120.00, 0.011),
-    ("SMGRO", "Sample Growth ETF", HoldingKind.ETF, 0.24, 0.22, 85.00, 0.004),
-    ("ACMEQ", "Acme Rockets Inc", HoldingKind.STOCK, 0.17, 0.12, 210.00, 0.0),
-    ("SODAQ", "Sample Soda Co", HoldingKind.STOCK, 0.12, 0.20, 64.00, 0.031),
-]
+# What the mock accounts hold: (symbol, name, kind, part of the value, part of the cost, first price, yield).
+_HELD: dict[str, list[tuple[str, str, HoldingKind, float, float, float, float]]] = {
+    "mock-brokerage": [
+        ("SMPLX", "Sample Total Market Index Fund", HoldingKind.FUND, 0.46, 0.45, 120.00, 0.011),
+        ("SMGRO", "Sample Growth ETF", HoldingKind.ETF, 0.24, 0.22, 85.00, 0.004),
+        ("ACMEQ", "Acme Rockets Inc", HoldingKind.STOCK, 0.17, 0.12, 210.00, 0.0),
+        ("SODAQ", "Sample Soda Co", HoldingKind.STOCK, 0.12, 0.20, 64.00, 0.031),
+    ],
+    "mock-roth": [
+        ("SMTGT", "Sample Target Date Fund", HoldingKind.FUND, 0.80, 0.78, 18.00, 0.018),
+        ("SMBND", "Sample Bond Index Fund", HoldingKind.FUND, 0.19, 0.21, 10.00, 0.034),
+    ],
+}
+# Accounts whose statements give no cost: (symbol, name, kind, part of the value, price).
+_HELD_NO_COST: dict[str, list[tuple[str, str, HoldingKind, float, float]]] = {
+    "mock-401k": [
+        ("SMP 500 IDX", "Sample 500 Index Trust", HoldingKind.FUND, 0.60, 24.00),
+        ("SMP INTL EQ", "Sample International Trust", HoldingKind.FUND, 0.25, 15.50),
+        ("SMP BOND TR", "Sample Bond Trust", HoldingKind.FUND, 0.15, 11.25),
+    ],
+    "mock-crypto": [
+        ("BTC", "Bitcoin", HoldingKind.CRYPTO, 0.70, 60_000.00),
+        ("ETH", "Ethereum", HoldingKind.CRYPTO, 0.30, 2_000.00),
+    ],
+}
 
 
 def _holdings() -> list[Holding]:
-    """Month by month, always adding up to the brokerage account's balance. The rest is cash."""
-    account, first, monthly = _INVESTING[0]
+    """Always adding up to the account's balance; where costs are known, the rest is cash."""
+    final = {a.id: balance for a, balance in _ACCOUNTS}
     out = []
-    balances = [b for b in _investment_history() if b.account_id == account]
-    balances.append(BalanceSnapshot(account_id=account, date=_AS_OF, balance=dict((a.id, b) for a, b in _ACCOUNTS)[account]))
-    for i, b in enumerate(balances):
-        put_in = first + monthly * (i + 1)
-        left = b.balance
-        for symbol, name, kind, value_part, cost_part, first_price, dividend in _HELD:
-            value, cost = round(b.balance * value_part, 2), round(put_in * cost_part, 2)
-            quantity = round(cost / first_price, 3)
-            left -= value
-            out.append(Holding(account_id=account, date=b.date, symbol=symbol, name=name, kind=kind, quantity=quantity,
-                               price=round(value / quantity, 4), value=value, cost=cost, yearly_income=round(value * dividend, 2)))
-        cash = round(left, 2)
-        out.append(Holding(account_id=account, date=b.date, symbol="CASHX", name="Sample Money Market", kind=HoldingKind.CASH,
-                           quantity=cash, price=1.0, value=cash, yearly_income=round(cash * 0.035, 2)))
+    for account, first, monthly in _INVESTING:
+        balances = [b for b in _investment_history() if b.account_id == account]
+        balances.append(BalanceSnapshot(account_id=account, date=_AS_OF, balance=final[account]))
+        for i, b in enumerate(balances if account in _HELD else []):
+            put_in = first + monthly * (i + 1)
+            left = b.balance
+            for symbol, name, kind, value_part, cost_part, first_price, dividend in _HELD[account]:
+                value, cost = round(b.balance * value_part, 2), round(put_in * cost_part, 2)
+                quantity = round(cost / first_price, 3)
+                left -= value
+                out.append(Holding(account_id=account, date=b.date, symbol=symbol, name=name, kind=kind, quantity=quantity,
+                                   price=round(value / quantity, 4), value=value, cost=cost, yearly_income=round(value * dividend, 2)))
+            cash = round(left, 2)
+            out.append(Holding(account_id=account, date=b.date, symbol="CASHX", name="Sample Money Market",
+                               kind=HoldingKind.CASH, quantity=cash, price=1.0, value=cash, yearly_income=round(cash * 0.035, 2)))
+    for account, held in _HELD_NO_COST.items():
+        for symbol, name, kind, part, price in held:
+            value = final[account] * part
+            out.append(Holding(account_id=account, date=_AS_OF, symbol=symbol, name=name, kind=kind,
+                               quantity=value / price, price=price, value=value))
     return out
 
 

@@ -67,7 +67,7 @@ h1, h2 { margin: 0; }
 }
 .switch.on .knob { transform: translateX(20px); }
 
-.panels { max-width: 1100px; margin: 0 auto; padding: 24px 32px; display: grid; gap: 24px; }
+.panels { max-width: 1100px; margin: 0 auto; padding: 24px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
 .panel h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 12px; }
 
@@ -218,4 +218,5 @@ h1, h2 { margin: 0; }
 .lines .projected { stroke-dasharray: 6 6; }
 .lines .target-line { stroke: var(--text); stroke-width: 1px; }
 .projected-key { background: repeating-linear-gradient(90deg, var(--series-1) 0 4px, transparent 4px 6px); }
+.tabs { margin: 0 0 18px; flex-wrap: wrap; }
 .pick-table tbody tr.plain { cursor: default; background: none; }

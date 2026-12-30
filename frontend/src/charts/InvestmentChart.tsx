@@ -35,6 +35,7 @@ function amountOn(series: DatedAmount[], date: string): number {
 interface Props {
   name: string
   values: DatedAmount[]
+  /** Empty when it isn't known; then only the worth is drawn. */
   putIn: DatedAmount[]
   /** What to call the second line. */
   putInLabel?: string
@@ -46,7 +47,7 @@ export function InvestmentChart({ name, values, putIn, putInLabel = 'Put in' }: 
   const [active, setActive] = useState<string | null>(null)
   const hasLine = values.length >= MIN_LINE
   const last = values[values.length - 1]
-  const from = [values[0].date, putIn[0].date].sort()[0]
+  const from = [values[0], ...putIn.slice(0, 1)].map((p) => p.date).sort()[0]
   const to = last.date
   const max = Math.max(...values.map((p) => p.amount), ...putIn.map((p) => p.amount), 1)
   const step = tickStep(max)
@@ -74,8 +75,8 @@ export function InvestmentChart({ name, values, putIn, putInLabel = 'Put in' }: 
       <>
         <strong>{formatDate(date)}</strong>
         {value !== undefined && <div><span className="line-key value-key" /> Worth {formatMoney(value)}</div>}
-        <div><span className="line-key put-in-key" /> {putInLabel} {formatMoney(paid)}</div>
-        {value !== undefined && <div>Gain {formatChange(value - paid)}</div>}
+        {putIn.length > 0 && <div><span className="line-key put-in-key" /> {putInLabel} {formatMoney(paid)}</div>}
+        {value !== undefined && putIn.length > 0 && <div>Gain {formatChange(value - paid)}</div>}
       </>,
     )
   }
@@ -87,7 +88,7 @@ export function InvestmentChart({ name, values, putIn, putInLabel = 'Put in' }: 
         viewBox={`0 0 ${W} ${H}`}
         className="lines"
         role="img"
-        aria-label={`${name}, ${formatDate(from)} to ${formatDate(to)}: worth ${formatWholeMoney(last.amount)}, ${putInLabel.toLowerCase()} ${formatWholeMoney(amountOn(putIn, to))}.`}
+        aria-label={`${name}, ${formatDate(from)} to ${formatDate(to)}: worth ${formatWholeMoney(last.amount)}${putIn.length > 0 ? `, ${putInLabel.toLowerCase()} ${formatWholeMoney(amountOn(putIn, to))}` : ''}.`}
       >
         {ticks.map((t) => (
           <g key={t}>
@@ -100,7 +101,7 @@ export function InvestmentChart({ name, values, putIn, putInLabel = 'Put in' }: 
             {`${monthName(Number(d.slice(5, 7)))} ${d.slice(0, 4)}`}
           </text>
         ))}
-        <path d={putInPath} className="put-in-line" />
+        {putIn.length > 0 && <path d={putInPath} className="put-in-line" />}
         {hasLine ? (
           <path d={valuePath} className="value-line" />
         ) : (
@@ -112,7 +113,7 @@ export function InvestmentChart({ name, values, putIn, putInLabel = 'Put in' }: 
         {active !== null && (
           <>
             <line x1={x(active)} x2={x(active)} y1={TOP} y2={TOP + PLOT} className="crosshair" />
-            <circle cx={x(active)} cy={y(amountOn(putIn, active))} r={4} className="put-in-dot" />
+            {putIn.length > 0 && <circle cx={x(active)} cy={y(amountOn(putIn, active))} r={4} className="put-in-dot" />}
             {activeValue !== undefined && <circle cx={x(active)} cy={y(activeValue)} r={5} className="value-dot" />}
           </>
         )}

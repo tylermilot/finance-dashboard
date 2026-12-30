@@ -129,6 +129,7 @@ class HoldingKind(StrEnum):
     STOCK = "stock"
     ETF = "etf"
     FUND = "fund"
+    CRYPTO = "crypto"
     CASH = "cash"
 
 
@@ -143,7 +144,7 @@ class Holding(BaseModel):
     quantity: float
     price: float
     value: float
-    # What was paid for it, reinvested dividends included. None when the statement gives none (cash).
+    # What was paid for it, reinvested dividends included. None when the statement doesn't say.
     cost: float | None = None
     # The broker's estimate of a year's dividends.
     yearly_income: float = 0.0

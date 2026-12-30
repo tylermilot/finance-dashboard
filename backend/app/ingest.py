@@ -64,6 +64,7 @@ def ingest(
             keys = [(b.account_id, b.date) for b in result.data.balances]
             if getattr(parser, "statements_overlap", False):
                 result.data.balances = [b for b in result.data.balances if (b.account_id, b.date) not in statements]
+                result.data.holdings = [h for h in result.data.holdings if (h.account_id, h.date) not in statements]
                 result.data.transactions = [t for t in result.data.transactions if t.id not in overlap_ids]
                 overlap_ids.update(t.id for t in result.data.transactions)
                 duplicate_of = None

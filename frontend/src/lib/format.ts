@@ -1,4 +1,6 @@
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+const tinyNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 })
+const smallNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 })
 const wholeMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
 
 /** $1,234.56 */
@@ -9,6 +11,16 @@ export function formatMoney(amount: number): string {
 /** $1,235: for chart labels where cents are noise. */
 export function formatWholeMoney(amount: number): string {
   return wholeMoney.format(amount)
+}
+
+/** $1,234.56, or enough digits to tell a tiny price from zero: $0.0000038 */
+export function formatPrice(price: number): string {
+  return price === 0 || price >= 0.1 ? formatMoney(price) : `$${tinyNumber.format(price)}`
+}
+
+/** 1,234.567 shares, or 0.0008503 of a coin. */
+export function formatQuantity(quantity: number): string {
+  return quantity >= 1 ? quantity.toLocaleString('en-US') : smallNumber.format(quantity)
 }
 
 /** 42% */
