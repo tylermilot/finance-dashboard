@@ -16,7 +16,8 @@ On a charge, From is whoever asked for the money, so the two names swap roles.
 Only payments that move the Venmo balance are transactions here. One paid
 with an outside funding source (a card or bank) never touches the balance;
 that money shows up on the card or bank statement instead. Moving money to or
-from your bank always changes the balance. Balance-moving
+from your bank always changes the balance; an instant transfer's amount includes
+Venmo's fee, which becomes its own transaction. Balance-moving
 rows must take Beginning Balance to Ending Balance.
 """
 
@@ -40,7 +41,7 @@ def _money(text: str) -> float:
 
 
 def _is_bank_transfer(row: dict[str, str]) -> bool:
-    return row.get("Type", "") == "Add Funds" or row.get("Type", "").endswith("Transfer")
+    return row.get("Type", "").endswith(("Add Funds", "Transfer"))  # "Instant ..." and "Standard ..." too
 
 
 def _moves_balance(row: dict[str, str]) -> bool:
@@ -75,7 +76,11 @@ def parse_rows(rows: list[list[str]], closing: date) -> ParseResult:
         if not r.get("ID") or not _moves_balance(r):
             continue
         amount = _money(r["Amount (total)"])
-        rows_out.append((datetime.fromisoformat(r["Datetime"]).date(), _description(r, amount), amount))
+        day = datetime.fromisoformat(r["Datetime"]).date()
+        fee = _money(r["Amount (fee)"]) if _is_bank_transfer(r) and r.get("Amount (fee)") else 0.0
+        rows_out.append((day, _description(r, amount), round(amount - fee, 2)))
+        if fee:
+            rows_out.append((day, "Venmo transfer fee", fee))
 
     begin_balance, end_balance = _money(begin), _money(end)
     moved = round(sum(amount for _, _, amount in rows_out), 2)

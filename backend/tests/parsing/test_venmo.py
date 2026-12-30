@@ -84,6 +84,21 @@ def test_moving_money_to_and_from_the_bank_changes_the_balance():
     ]
 
 
+def test_instant_transfer_fee_is_its_own_transaction():
+    extra = (
+        row(ID="4", Datetime="2030-01-08T12:00:00", Type="Instant Add Funds", Status="Complete",
+            Amount_total="+ $30.00", Funding_Source="Visa *0000"),
+        row(ID="5", Datetime="2030-01-09T12:00:00", Type="Instant Transfer", Status="Complete",
+            Amount_total="- $40.00", Amount_fee="- $0.70", Destination="SAMPLE BANK *0000"),
+    )
+    transactions = parse_rows(statement("$15.00", extra), closing=date(2030, 1, 31)).data.transactions
+    assert [(t.description, t.amount) for t in transactions[2:]] == [
+        ("Venmo transfer from bank", 30.00),
+        ("Venmo transfer to bank", -39.30),
+        ("Venmo transfer fee", -0.70),
+    ]
+
+
 def test_rejects_rows_that_do_not_match_the_balance():
     with pytest.raises(StatementParseError, match="balance moved"):
         parse_rows(statement(end_balance="$99.00"), closing=date(2030, 1, 31))
