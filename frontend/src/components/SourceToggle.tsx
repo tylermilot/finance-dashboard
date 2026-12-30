@@ -1,23 +1,12 @@
 import { useDataSource } from '../context/dataSource'
+import { Switch } from './Switch'
 
 export function SourceToggle() {
   const { source, setSource } = useDataSource()
-  const isReal = source === 'real'
-
   return (
-    <label className="source-toggle">
-      <span className={isReal ? '' : 'active'}>Mock data</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={isReal}
-        aria-label="Use real data"
-        className={`switch ${isReal ? 'on' : ''}`}
-        onClick={() => setSource(isReal ? 'mock' : 'real')}
-      >
-        <span className="knob" />
-      </button>
-      <span className={isReal ? 'active' : ''}>Real data</span>
-    </label>
+    <Switch
+      off="Mock data" on="Real data" label="Use real data"
+      checked={source === 'real'} onChange={(real) => setSource(real ? 'real' : 'mock')}
+    />
   )
 }
