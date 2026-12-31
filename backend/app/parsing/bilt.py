@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Transaction
-from app.parsing.base import ParseResult, StatementParseError, parse_money, transaction_id
+from app.parsing.base import ParseResult, StatementParseError, credit_limit, parse_money, transaction_id
 from app.parsing.pdf import pdf_text
 
 INSTITUTION = "Bilt"
@@ -103,7 +103,7 @@ def parse_text(text: str) -> ParseResult:
     return ParseResult(
         data=FinanceData(
             accounts=[account],
-            balances=[BalanceSnapshot(account_id=account.id, date=closing, balance=new_balance)],
+            balances=[BalanceSnapshot(account_id=account.id, date=closing, balance=new_balance, credit_limit=credit_limit(text))],
             transactions=transactions,
         )
     )

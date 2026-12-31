@@ -1,5 +1,7 @@
 from typing import Protocol
 
+from app.credit_file import CreditFile
+from app.loans import Loan
 from app.models import Account, BalanceSnapshot, Holding, Paycheck, RetirementContribution, Transaction
 from app.subscriptions import Subscription
 
@@ -24,3 +26,7 @@ class DataSource(Protocol):
     def holdings(self) -> list[Holding]: ...
 
     def subscriptions(self) -> list[Subscription]: ...
+
+    def credit(self) -> CreditFile: ...
+
+    def loans(self) -> list[Loan]: ...

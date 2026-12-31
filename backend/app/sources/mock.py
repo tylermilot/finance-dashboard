@@ -2,6 +2,8 @@
 
 from datetime import date
 
+from app.credit_file import CreditFile, CreditScore
+from app.loans import Loan, LoanBalance
 from app.models import (
     Account, AccountType, BalanceSnapshot, ContributionBy, Holding, HoldingKind, Paycheck, PayItem, PayItemKind,
     RetirementContribution, Transaction,
@@ -20,6 +22,27 @@ _ACCOUNTS: list[tuple[Account, float]] = [
     (Account(id="mock-travel-card", name="Travel Rewards Card", institution="Northstar Card", type=AccountType.CREDIT_CARD), 1_842.33),
     (Account(id="mock-cashback-card", name="Cash Back Card", institution="Pinecone Bank", type=AccountType.CREDIT_CARD), 612.78),
     (Account(id="mock-auto-loan", name="Auto Loan", institution="Maple Credit Union", type=AccountType.LOAN), 9_480.00),
+    (Account(id="mock-student-loan", name="Student Loan", institution="Sample Loan Servicer", type=AccountType.LOAN), 6_350.00),
+]
+_LIMITS = {"mock-travel-card": 12_000.00, "mock-cashback-card": 5_000.00}
+# Bought with a card; the rest is paid from checking.
+_ON_CARD = {
+    "SAMPLE MARKET": "mock-travel-card", "SAMPLE BISTRO": "mock-travel-card", "SAMPLE FUEL": "mock-travel-card",
+    "SAMPLE PHONE PLAN YEARLY": "mock-cashback-card",
+}
+_CREDIT = CreditFile(
+    scores=[
+        CreditScore(date=date(2026, 5, 20), score=712, model="FICO 8", source="Pinecone Bank app"),
+        CreditScore(date=date(2026, 11, 20), score=728, model="FICO 8", source="Pinecone Bank app",
+                    on_time_percent=100, inquiries=1),
+    ],
+    opened={"mock-travel-card": date(2021, 4, 10), "mock-cashback-card": date(2024, 9, 3)},
+)
+_LOANS = [
+    Loan(id="mock-auto-loan", name="Auto Loan", lender="Maple Credit Union", match="SAMPLE AUTO LOAN", original=18_000.00,
+         rate=5.4, payment=310.00, balances=[LoanBalance(date=_AS_OF, balance=9_480.00)]),
+    Loan(id="mock-student-loan", name="Student Loan", lender="Sample Loan Servicer", match="SAMPLE STUDENT LOAN",
+         original=14_500.00, rate=4.5, payment=180.00, balances=[LoanBalance(date=_AS_OF, balance=6_350.00)]),
 ]
 
 
@@ -167,7 +190,8 @@ def _transactions() -> list[Transaction]:
         year, month = _month(i)
         for n, (category, description, base, swing) in enumerate(_MONTHLY):
             wobble = ((i * 7 + n * 3) % 11 - 5) / 5  # deterministic, between -1 and 1
-            out.append(_txn(len(out), date(year, month, 1 + (n * 2) % 27), description, -(base + swing * wobble), category))
+            out.append(_txn(len(out), date(year, month, 1 + (n * 2) % 27), description, -(base + swing * wobble), category,
+                            _ON_CARD.get(description, "mock-checking")))
         out.append(_txn(len(out), date(year, month, 15), "SAMPLE EMPLOYER PAYROLL", 2_600.00, "Income"))
         out.append(_txn(len(out), date(year, month, 28), "SAMPLE SAVINGS INTEREST", 18.00, "Income > Interest"))
         out.append(_txn(len(out), date(year, month, 20), "SAMPLE CARD AUTOPAY", 1_200.00, "Transfer", "mock-travel-card"))
@@ -175,7 +199,7 @@ def _transactions() -> list[Transaction]:
             out.append(_txn(len(out), date(year, month, 22), "SAMPLE MYSTERY SHOP", -48.00, None))
     for i, category, description, amount in _ONE_OFF:
         year, month = _month(i)
-        out.append(_txn(len(out), date(year, month, 18), description, -amount, category))
+        out.append(_txn(len(out), date(year, month, 18), description, -amount, category, _ON_CARD.get(description, "mock-checking")))
     return out
 
 
@@ -218,7 +242,7 @@ class MockDataSource:
 
     def balances(self) -> list[BalanceSnapshot]:
         return [
-            BalanceSnapshot(account_id=account.id, date=_AS_OF, balance=balance)
+            BalanceSnapshot(account_id=account.id, date=_AS_OF, balance=balance, credit_limit=_LIMITS.get(account.id))
             for account, balance in _ACCOUNTS
         ] + _investment_history()
 
@@ -244,3 +268,9 @@ class MockDataSource:
 
     def subscriptions(self) -> list[Subscription]:
         return _SUBSCRIPTIONS
+
+    def credit(self) -> CreditFile:
+        return _CREDIT
+
+    def loans(self) -> list[Loan]:
+        return _LOANS

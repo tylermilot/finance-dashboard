@@ -90,6 +90,17 @@ the text to look for in the statement, and `"every": "year"` for yearly ones. Th
 charge and what has ended. Charges that repeat monthly and aren't on the list show up as possible subscriptions.
 Split one with a friend? Set `share` to your part. Edits show after a page refresh.
 
+### Credit
+The Credit panel shows the last purchase on every credit card and warns you when a card has gone almost a year without
+one. It also goes through the five things that make up a credit score, using the balances, limits and fees on your
+statements. Type your scores, and what only a credit report says, into `data/credit.json` (gitignored; format in
+`backend/app/credit_file.py`). Edits show after a page refresh.
+
+### Loans
+List your loans in `data/loans.json` (gitignored; format in `backend/app/loans.py`) with what you owed on each date you
+looked it up. The newest balance counts as debt in net worth, and the text in `match` finds the payments on your
+statements. Edits show after a page refresh.
+
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
 `netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:
