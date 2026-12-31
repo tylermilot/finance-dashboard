@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from app import categorize, store
-from app.live import file
+from app.live import file, venmo
 from app.live.file import NEW, SKIP, Connection, LiveAccount, LiveFile
 from app.models import Account, AccountType, FinanceData, Holding, Transaction
 
@@ -92,6 +92,7 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
     accounts = list(data.accounts)
     extra = {"balances": [], "transactions": [], "holdings": [], "contributions": []}
     covered = []
+    wallets = set()  # ids of Venmo accounts
     for c in live.connections:
         if c.environment != "production":
             continue
@@ -101,6 +102,8 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
             if name is None or (a.use_as != NEW and name not in ids):
                 continue
             target[a.id] = name
+            if venmo.is_venmo(c.institution):
+                wallets.add(name)
             if a.use_as == NEW:
                 accounts.append(Account(id=name, name=a.name, institution=a.institution, type=a.type))
         for field, items in extra.items():
@@ -113,6 +116,11 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
                 elif name and field == "transactions":
                     covered.append(item.model_copy(update={"account_id": name}))
     extra["transactions"] = _without_repeats(extra["transactions"], covered, data)
+    if wallets:
+        mine = [venmo.as_on_statement(t) for t in extra["transactions"] if t.account_id in wallets]
+        others = [t for t in extra["transactions"] if t.account_id not in wallets]
+        listed = [t for t in data.transactions if t.account_id not in wallets]
+        extra["transactions"] = others + venmo.without_paid_elsewhere(mine, listed + others)
     if len(accounts) == len(data.accounts) and not any(extra.values()):
         return data
     # In date order, so the newest statement's names are the ones kept.

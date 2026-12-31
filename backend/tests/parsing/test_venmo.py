@@ -112,10 +112,10 @@ def test_rejects_rows_that_do_not_match_the_balance():
         parse_rows(statement(end_balance="$99.00"), closing=date(2030, 1, 31))
 
 
-def test_closing_date_is_month_end_or_today_for_the_current_month():
-    assert closing_date(Path("VenmoStatement_Feb_2030.csv"), today=date(2030, 6, 1)) == date(2030, 2, 28)
-    assert closing_date(Path("VenmoStatement_February_2030.csv"), today=date(2030, 6, 1)) == date(2030, 2, 28)
-    assert closing_date(Path("VenmoStatement_Jun_2030.csv"), today=date(2030, 6, 10)) == date(2030, 6, 10)
+def test_closing_date_is_month_end_or_the_day_it_was_downloaded():
+    assert closing_date(Path("VenmoStatement_Feb_2030.csv"), downloaded=date(2030, 6, 1)) == date(2030, 2, 28)
+    assert closing_date(Path("VenmoStatement_February_2030.csv"), downloaded=date(2030, 6, 1)) == date(2030, 2, 28)
+    assert closing_date(Path("VenmoStatement_Jun_2030.csv"), downloaded=date(2030, 6, 10)) == date(2030, 6, 10)
 
 
 def test_rejects_other_files():

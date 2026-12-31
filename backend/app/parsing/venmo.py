@@ -108,15 +108,15 @@ def parse_rows(rows: list[list[str]], closing: date) -> ParseResult:
     )
 
 
-def closing_date(path: Path, today: date | None = None) -> date:
-    """Last day of the statement's month (from the file name), or today for the current month."""
+def closing_date(path: Path, downloaded: date) -> date:
+    """Last day of the statement's month (from the file name), or the day it was downloaded if that was sooner."""
     m = _FILE_MONTH.search(path.name)
     if not m:
         raise StatementParseError("file name does not say the statement month (VenmoStatement_Mon_YYYY.csv)")
     month = datetime.strptime(m[1].title(), "%b").month
     year = int(m[2])
     month_end = date(year, month, calendar.monthrange(year, month)[1])
-    return min(month_end, today or date.today())
+    return min(month_end, downloaded)
 
 
 class VenmoParser:
@@ -125,4 +125,4 @@ class VenmoParser:
 
     def parse(self, path: Path) -> ParseResult:
         with path.open(encoding="utf-8-sig", newline="") as f:
-            return parse_rows(list(csv.reader(f)), closing_date(path))
+            return parse_rows(list(csv.reader(f)), closing_date(path, date.fromtimestamp(path.stat().st_mtime)))
