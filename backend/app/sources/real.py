@@ -1,8 +1,9 @@
-"""Real data: what `python -m app.ingest` parsed from your statements."""
+"""Real data: what `python -m app.ingest` parsed from your statements, plus live data for the days since."""
 
-from app import credit_file, loans, store, subscriptions
+from app import credit_file, loans, subscriptions
 from app.config import load_settings
 from app.credit_file import CreditFile
+from app.live import merge
 from app.loans import Loan
 from app.models import Account, BalanceSnapshot, FinanceData, Holding, Paycheck, RetirementContribution, Transaction
 from app.subscriptions import Subscription
@@ -16,7 +17,7 @@ class RealDataSource:
         credit: CreditFile | None = None,
         loans: list[Loan] | None = None,
     ):
-        self._data = data if data is not None else store.load(load_settings().data_dir)
+        self._data = data if data is not None else merge.load(load_settings().data_dir)
         self._subscriptions = subscriptions
         self._credit = credit
         self._loans = loans

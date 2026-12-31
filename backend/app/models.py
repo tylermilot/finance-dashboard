@@ -133,6 +133,7 @@ class HoldingKind(StrEnum):
     FUND = "fund"
     CRYPTO = "crypto"
     CASH = "cash"
+    OTHER = "other"
 
 
 class Holding(BaseModel):

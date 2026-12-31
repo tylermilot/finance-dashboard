@@ -5,6 +5,9 @@ export type DataSourceName = 'mock' | 'real'
 export interface DataSourceValue {
   source: DataSourceName
   setSource: (source: DataSourceName) => void
+  /** Goes up by one with every reload(), which makes each panel fetch its data again. */
+  version: number
+  reload: () => void
 }
 
 export const DataSourceContext = createContext<DataSourceValue | null>(null)

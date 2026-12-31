@@ -6,6 +6,7 @@ import { EarningsPanel } from './panels/EarningsPanel'
 import { FirePanel } from './panels/FirePanel'
 import { HoldingsPanel } from './panels/HoldingsPanel'
 import { InvestmentsPanel } from './panels/InvestmentsPanel'
+import { LiveAccountsPanel } from './panels/LiveAccountsPanel'
 import { LoansPanel } from './panels/LoansPanel'
 import { NetWorthPanel } from './panels/NetWorthPanel'
 import { SpendingPanel } from './panels/SpendingPanel'
@@ -14,7 +15,7 @@ import { SubscriptionsPanel } from './panels/SubscriptionsPanel'
 // New panels: create one in src/panels and add it to this list.
 const PANELS = [
   NetWorthPanel, InvestmentsPanel, HoldingsPanel, FirePanel, EarningsPanel, SpendingPanel, SubscriptionsPanel, CreditPanel,
-  LoansPanel,
+  LoansPanel, LiveAccountsPanel,
 ]
 
 export default function App() {

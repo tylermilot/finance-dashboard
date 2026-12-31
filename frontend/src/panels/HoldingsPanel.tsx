@@ -7,7 +7,7 @@ import { Gain } from '../components/Gain'
 import { Panel } from '../components/Panel'
 import { formatDate, formatMoney, formatPercent, formatPrice, formatQuantity } from '../lib/format'
 
-const KINDS: Record<HeldNow['kind'], string> = { stock: 'Stock', etf: 'ETF', fund: 'Fund', crypto: 'Crypto', cash: 'Cash' }
+const KINDS: Record<HeldNow['kind'], string> = { stock: 'Stock', etf: 'ETF', fund: 'Fund', crypto: 'Crypto', cash: 'Cash', other: 'Other' }
 
 export function HoldingsPanel() {
   const state = useApi<Holdings>('/api/holdings')

@@ -34,6 +34,6 @@ def _pick(t, account_type, settings: CategorySettings) -> tuple[str | None, str 
         for rule in rules:
             if rule.applies(t.description, t.amount, t.account_id, account_type):
                 return rule.category, source
-    if t.bank_category in builtin.BANK_HINTS:
-        return builtin.BANK_HINTS[t.bank_category], "hint"
+    if hint := builtin.bank_hint(t.bank_category):
+        return hint, "hint"
     return None, None

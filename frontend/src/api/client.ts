@@ -13,3 +13,18 @@ export async function fetchApi<T>(path: string, source: DataSourceName, params: 
   }
   return res.json() as Promise<T>
 }
+
+/** Ask the backend to change something (only live accounts do). The header proves the call comes from this page. */
+export async function changeApi<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'X-Dashboard': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const answer: unknown = await res.json().catch(() => null)
+  if (!res.ok) {
+    const detail = (answer as { detail?: unknown } | null)?.detail
+    throw new Error(typeof detail === 'string' ? detail : `${res.status} ${res.statusText} from ${path}`)
+  }
+  return answer as T
+}

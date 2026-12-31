@@ -13,6 +13,8 @@ from app import income_estimates, store
 from app.categorize import categorize, load
 from app.categorize.review import needs_review
 from app.config import load_settings
+from app.live import file as live_file
+from app.live import merge as live_merge
 from app.models import PayItemKind
 
 
@@ -26,6 +28,10 @@ def main() -> None:
     data = categorize(store.load(settings.data_dir), load(settings.data_dir))
     data = income_estimates.apply(data, income_estimates.load(settings.data_dir))
     store.save(data, settings.data_dir)
+    live = live_file.load(settings.data_dir)
+    if live.connections:
+        data = live_merge.set_categories(data, live, settings.data_dir)
+        live_file.save(live, settings.data_dir)
 
     sources = Counter(t.category_source or "none" for t in data.transactions)
     done = len(data.transactions) - sources["none"]

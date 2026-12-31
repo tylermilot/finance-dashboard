@@ -241,3 +241,11 @@ h1, h2 { margin: 0; }
 .factor-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .weight { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
 .weight div { height: 100%; background: var(--series-1); }
+
+.button {
+  font: inherit; font-size: 0.9rem; padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--accent); color: #fff; cursor: pointer;
+}
+.button:disabled { opacity: 0.5; cursor: default; }
+.steps { margin: 12px 0 0; padding-left: 22px; line-height: 1.8; }
+.spend-table select { font: inherit; font-size: 0.88rem; max-width: 260px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }

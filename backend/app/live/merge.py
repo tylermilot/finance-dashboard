@@ -1,0 +1,115 @@
+"""Join live data with what came from your statements.
+
+Statements win: for each account, live data only adds the days after its newest statement. So nothing
+counts twice, and a new statement quietly replaces the live days it covers. An account counts only once
+it is matched to a statement account or added as a new one. Plaid's made-up sandbox banks never count.
+"""
+
+import re
+from datetime import date
+from pathlib import Path
+
+from app import categorize, store
+from app.live import file
+from app.live.file import NEW, SKIP, Connection, LiveAccount, LiveFile
+from app.models import Account, AccountType, FinanceData
+
+_BANK = {AccountType.CHECKING, AccountType.SAVINGS}
+_INVESTMENT = {AccountType.BROKERAGE, AccountType.RETIREMENT, AccountType.CRYPTO}
+
+
+def account_id(live: LiveAccount) -> str | None:
+    """The dashboard's id for a live account; None when it does not count."""
+    if live.use_as in (None, SKIP):
+        return None
+    return f"live-{live.id}" if live.use_as == NEW else live.use_as
+
+
+def covered_until(data: FinanceData) -> dict[str, date]:
+    """The last day each account's statements cover; for one with no balances, its last transaction."""
+    out: dict[str, date] = {}
+    for t in data.transactions:
+        out[t.account_id] = max(t.date, out.get(t.account_id, t.date))
+    closing: dict[str, date] = {}
+    for b in data.balances:
+        closing[b.account_id] = max(b.date, closing.get(b.account_id, b.date))
+    return out | closing
+
+
+def merge(data: FinanceData, live: LiveFile) -> FinanceData:
+    ids = {a.id: a for a in data.accounts}
+    until = covered_until(data)
+    accounts, extra = list(data.accounts), {"balances": [], "transactions": [], "holdings": []}
+    for c in live.connections:
+        if c.environment != "production":
+            continue
+        target = {}
+        for a in c.accounts:
+            name = account_id(a)
+            if name is None or (a.use_as != NEW and name not in ids):
+                continue
+            target[a.id] = name
+            if a.use_as == NEW:
+                accounts.append(Account(id=name, name=a.name, institution=a.institution, type=a.type))
+        for field, items in extra.items():
+            for item in getattr(c, field):
+                name = target.get(item.account_id)
+                if name and (name not in until or item.date > until[name]):
+                    items.append(item.model_copy(update={"account_id": name}))
+    if len(accounts) == len(data.accounts) and not any(extra.values()):
+        return data
+    return data.model_copy(update={
+        "accounts": accounts,
+        "balances": sorted(data.balances + extra["balances"], key=lambda b: (b.account_id, b.date)),
+        "transactions": sorted(data.transactions + extra["transactions"], key=lambda t: (t.date, t.account_id)),
+        "holdings": sorted(data.holdings + extra["holdings"], key=lambda h: (h.account_id, h.date)),
+    })
+
+
+def load(data_dir: Path) -> FinanceData:
+    return merge(store.load(data_dir), file.load(data_dir))
+
+
+def set_categories(data: FinanceData, live: LiveFile, data_dir: Path) -> FinanceData:
+    """Categorize the live transactions that count, in place, by the same rules as statements.
+
+    Returns statements and live data together, categorized.
+    """
+    merged = categorize.categorize(merge(data, live), categorize.load(data_dir))
+    chosen = {t.id: t for t in merged.transactions}
+    for c in live.connections:
+        c.transactions = [
+            t.model_copy(update={"category": chosen[t.id].category, "category_source": chosen[t.id].category_source})
+            if t.id in chosen else t
+            for t in c.transactions
+        ]
+    return merged
+
+
+def _same_family(a: AccountType, b: AccountType) -> bool:
+    return a is b or any(a in family and b in family for family in (_BANK, _INVESTMENT))
+
+
+def _same_bank(a: str, b: str) -> bool:
+    a, b = (re.sub(r"[^a-z]", "", name.lower()) for name in (a, b))
+    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+
+
+def fits(live: LiveAccount, statement: Account) -> bool:
+    return _same_family(live.type, statement.type)
+
+
+def match_accounts(connection: Connection, data: FinanceData, live: LiveFile) -> None:
+    """Match new live accounts to statement accounts by bank, kind and last four digits.
+
+    Anything less certain waits for you to choose.
+    """
+    taken = {a.use_as for c in live.connections if c.environment == connection.environment for a in c.accounts}
+    for a in connection.accounts:
+        if a.use_as is not None or not a.mask or len(a.mask) < 4:
+            continue
+        found = [s for s in data.accounts if s.id.endswith("-" + a.mask[-4:]) and s.id not in taken
+                 and fits(a, s) and _same_bank(a.institution, s.institution)]
+        if len(found) == 1:
+            a.use_as = found[0].id
+            taken.add(found[0].id)

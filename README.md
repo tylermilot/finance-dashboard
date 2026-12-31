@@ -12,6 +12,8 @@ Real statements stay outside this repo. Point the backend at them with the
 `FINANCES_DIR` environment variable. `.gitignore` blocks PDFs, CSVs, XLSX
 files, databases and `data/`, so parsed data is never committed.
 
+Nothing leaves your computer unless you turn on live data (below). Then your bank data reaches this app through Plaid.
+
 ## Backend
 ```powershell
 cd backend
@@ -104,6 +106,27 @@ statements. Edits show after a page refresh.
 Loans with a `rate` and a `payment` get a payment planner: type what you can pay a month, pick an order (highest
 interest or smallest loan first), and it splits the money over your loans. The math is in `frontend/src/lib/loanPlan.ts`.
 
+### Live data
+The Live accounts panel connects banks, cards and brokers through [Plaid](https://plaid.com), so the days since your
+newest statements are filled in. It only reads; it can't move money.
+
+1. Sign up at https://dashboard.plaid.com and copy the client ID and Sandbox secret from the Keys page.
+2. Put them in `data/plaid.json` (gitignored). Never share the secret or commit it:
+   ```json
+   { "client_id": "", "secret": "", "environment": "sandbox" }
+   ```
+3. Refresh the dashboard, pick **Connect a bank or card**, and sign in to a made-up bank with `user_good` / `pass_good`.
+   Made-up banks never count in the other panels.
+4. For real banks, get Plaid's free Trial plan, then change `environment` to `production` and use the Production secret.
+
+You sign in on a page Plaid hosts, so this app never sees your bank password. The Trial plan allows 10 logins in total;
+disconnecting one does not give it back, but signing in again to the same bank uses none.
+
+Statements win: for each account, live data only adds the days after its newest statement. Accounts are matched to your
+statements by bank and last four digits; anything unclear asks you first and doesn't count until you choose. The
+dashboard refreshes live data when you open it, if the last refresh is over 6 hours old. Access tokens and what was
+fetched are kept in `data/live.json` (gitignored). Back it up: losing it means using up new logins.
+
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
 `netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:
@@ -140,6 +163,7 @@ Open http://localhost:5173. Vite forwards `/api` calls to the backend on port 80
 - `backend/app/models.py`: accounts, balances (shared types)
 - `backend/app/sources/`: `mock.py` (fake data), `real.py` (parsed statements)
 - `backend/app/parsing/`: one parser per institution, listed in `registry.py`
+- `backend/app/live/`: live data through Plaid
 - `backend/app/services/`: one module per calculation (net worth, ...)
 - `backend/app/api/`: one router per dashboard panel
 - `frontend/src/panels/`: one component per dashboard panel, listed in `App.tsx`

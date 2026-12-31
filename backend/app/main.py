@@ -1,7 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import credit, earnings, fire, holdings, investments, loans, networth, spending, subscriptions
+from app.api import credit, earnings, fire, holdings, investments, live, loans, networth, spending, subscriptions
 from app.config import load_settings
 
 
@@ -14,6 +15,9 @@ def create_app() -> FastAPI:
         allow_methods=["GET"],
         allow_headers=["*"],
     )
+
+    # Refuses pages that point their own domain name at this computer to get around the browser's rules.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -29,6 +33,7 @@ def create_app() -> FastAPI:
     app.include_router(holdings.router)
     app.include_router(credit.router)
     app.include_router(loans.router)
+    app.include_router(live.router)
     return app
 
 

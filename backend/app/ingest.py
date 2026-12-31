@@ -10,6 +10,8 @@ from pathlib import Path
 
 from app import account_settings, categorize, income_estimates, store
 from app.config import load_settings
+from app.live import file as live_file
+from app.live import merge as live_merge
 from app.models import Account, FinanceData
 from app.parsing.base import StatementParser, StatementParseError
 from app.parsing.registry import PARSERS
@@ -119,6 +121,10 @@ def main() -> None:
     data = categorize.categorize(data, categorize.load(settings.data_dir))
     data = income_estimates.apply(data, income_estimates.load(settings.data_dir))
     path = store.save(data, settings.data_dir)
+    live = live_file.load(settings.data_dir)
+    if live.connections:  # new statements can change which live transactions count
+        live_merge.set_categories(data, live, settings.data_dir)
+        live_file.save(live, settings.data_dir)
 
     for r in reports:
         print(f"{r.parser}: {r.files} files, {len(r.failures)} failed, {len(r.warnings)} warnings")
