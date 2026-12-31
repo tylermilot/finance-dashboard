@@ -10,9 +10,9 @@ export type ApiState<T> =
 
 type Settled<T> = { key: string } & ({ ok: true; data: T } | { ok: false; error: string })
 
-/** Fetch an API path for the currently selected data source; refetches when the toggle or params change. */
+/** Fetch an API path for the currently selected data source; refetches when the toggle or params change, or on reload(). */
 export function useApi<T>(path: string, params: QueryParams = {}): ApiState<T> {
-  const { source } = useDataSource()
+  const { source, version } = useDataSource()
   const paramKey = JSON.stringify(params)
   const key = `${source}:${path}:${paramKey}`
   const [settled, setSettled] = useState<Settled<T> | null>(null)
@@ -25,7 +25,7 @@ export function useApi<T>(path: string, params: QueryParams = {}): ApiState<T> {
     return () => {
       cancelled = true
     }
-  }, [key, path, source, paramKey])
+  }, [key, path, source, paramKey, version])
 
   // A result for a different path/source/params is stale: show loading until the new one arrives.
   if (!settled || settled.key !== key) return { status: 'loading' }

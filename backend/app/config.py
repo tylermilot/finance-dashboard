@@ -19,6 +19,7 @@ class Settings:
     finances_dir: Path | None
     data_dir: Path
     cors_origins: list[str]
+    allowed_hosts: list[str]
 
 
 def load_settings() -> Settings:
@@ -29,4 +30,5 @@ def load_settings() -> Settings:
         cors_origins=os.environ.get(
             "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
         ).split(","),
+        allowed_hosts=os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(","),
     )

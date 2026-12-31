@@ -186,7 +186,7 @@ export interface Fire {
 export interface HeldNow {
   symbol: string
   name: string
-  kind: 'stock' | 'etf' | 'fund' | 'crypto' | 'cash'
+  kind: 'stock' | 'etf' | 'fund' | 'crypto' | 'cash' | 'other'
   quantity: number
   price: number
   value: number
@@ -291,4 +291,38 @@ export interface Loans {
   monthly: number
   loans: Loan[]
   found: { description: string; paid: number; payments: number; last: string }[]
+}
+
+export interface LiveAccount {
+  id: string
+  name: string
+  mask: string | null
+  balance: number | null
+  /** A statement account's id, 'new', 'skip', or null until you choose. */
+  use_as: string | null
+  could_be: string[]
+  statements_until: string | null
+}
+
+export interface LiveConnection {
+  id: string
+  institution: string
+  kind: 'bank' | 'investments'
+  last_sync: string | null
+  history_ready: boolean
+  error: string | null
+  needs_login: boolean
+  accounts: LiveAccount[]
+}
+
+export interface LiveStatus {
+  /** null until the Plaid keys are set up. */
+  environment: 'sandbox' | 'production' | null
+  logins_used: number
+  logins_allowed: number
+  stale: boolean
+  /** Sign-in pages opened and not finished. */
+  pending: string[]
+  connections: LiveConnection[]
+  statement_accounts: { id: string; name: string; institution: string }[]
 }

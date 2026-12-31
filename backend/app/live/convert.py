@@ -1,0 +1,86 @@
+"""Plaid's answers as this app's models.
+
+Plaid's amounts are positive when money leaves the account; ours are negative. Transactions still
+pending are left out: their amount can change, and they come back under a new id once posted.
+"""
+
+from datetime import date
+
+from app.live.file import LiveAccount
+from app.models import AccountType, BalanceSnapshot, Holding, HoldingKind, Transaction
+
+ID_PREFIX = "plaid-"
+
+_CRYPTO = {"crypto exchange", "non-custodial wallet"}
+_TAXED_INVESTMENTS = {"brokerage", "cash isa", "isa", "non-taxable brokerage account", "mutual fund", "stock plan", "trust",
+                      "ugma", "utma", "gic", "other", "", "education savings account", "529"}
+_CHECKING = {"checking", "paypal", "prepaid", "cash management", "ebt", ""}
+
+_KINDS = {
+    "cash": HoldingKind.CASH, "cryptocurrency": HoldingKind.CRYPTO, "equity": HoldingKind.STOCK,
+    "etf": HoldingKind.ETF, "mutual fund": HoldingKind.FUND,
+}
+# Investment activity that is money moving in or out; trades, dividends and fees are not.
+_MOVES = {"contribution", "deposit", "withdrawal", "distribution"}
+
+
+def account_type(kind: str, subtype: str | None) -> AccountType:
+    subtype = subtype or ""
+    if kind == "credit":
+        return AccountType.CREDIT_CARD
+    if kind == "loan":
+        return AccountType.LOAN
+    if kind == "depository":
+        return AccountType.CHECKING if subtype in _CHECKING else AccountType.SAVINGS
+    if subtype in _CRYPTO:
+        return AccountType.CRYPTO
+    return AccountType.BROKERAGE if subtype in _TAXED_INVESTMENTS else AccountType.RETIREMENT
+
+
+def account(raw: dict, institution: str) -> LiveAccount:
+    return LiveAccount(
+        id=raw["account_id"], name=raw.get("official_name") or raw["name"], institution=institution,
+        type=account_type(raw["type"], raw.get("subtype")), mask=raw.get("mask"),
+    )
+
+
+def balance(raw: dict, today: date) -> BalanceSnapshot | None:
+    current = raw["balances"].get("current")
+    if current is None:
+        return None
+    limit = raw["balances"].get("limit") if raw["type"] == "credit" else None
+    return BalanceSnapshot(account_id=raw["account_id"], date=today, balance=current, credit_limit=limit)
+
+
+def transaction(raw: dict) -> Transaction | None:
+    """date is the day it posted, which is what decides if a statement already has it."""
+    if raw.get("pending"):
+        return None
+    description = raw.get("original_description") or raw["name"]
+    return Transaction(
+        id=ID_PREFIX + raw["transaction_id"], account_id=raw["account_id"], date=raw["date"],
+        description=" ".join(description.split()), amount=round(-raw["amount"], 2) + 0.0,
+        bank_category=(raw.get("personal_finance_category") or {}).get("detailed"),
+    )
+
+
+def money_moved(raw: dict, institution: str) -> Transaction | None:
+    """A deposit into or withdrawal from an investment account; None for anything else."""
+    subtype = raw.get("subtype") or ""
+    if subtype not in _MOVES:
+        return None
+    return Transaction(
+        id=ID_PREFIX + raw["investment_transaction_id"], account_id=raw["account_id"], date=raw["date"],
+        description=f"{institution} {subtype}", amount=round(-raw["amount"], 2) + 0.0,
+    )
+
+
+def holding(raw: dict, security: dict, today: date) -> Holding:
+    name = security.get("name") or security.get("ticker_symbol") or "Unknown"
+    cash = security.get("is_cash_equivalent") or security.get("type") == "cash"
+    return Holding(
+        account_id=raw["account_id"], date=today, symbol=security.get("ticker_symbol") or name, name=name,
+        kind=HoldingKind.CASH if cash else _KINDS.get(security.get("type") or "", HoldingKind.OTHER),
+        quantity=raw["quantity"], price=raw["institution_price"], value=round(raw["institution_value"], 2),
+        cost=None if cash or raw.get("cost_basis") is None else round(raw["cost_basis"], 2),
+    )

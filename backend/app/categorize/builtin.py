@@ -31,6 +31,43 @@ BANK_HINTS: dict[str, str] = {
     "Healthcare/Medical": f"{_TAKE_HOME} > Health > Medical",
 }
 
+# Plaid's categories for live transactions; the longest one that starts the label wins. Left out, so they
+# wait for you: pay, transfers between people, and anything too vague to guess.
+_PLAID_HINTS: dict[str, str] = {
+    "BANK_FEES_": f"{_TAKE_HOME} > Fees and interest",
+    "ENTERTAINMENT_": f"{_TAKE_HOME} > Entertainment",
+    "ENTERTAINMENT_CASINOS_AND_GAMBLING": f"{_TAKE_HOME} > Entertainment > Gambling",
+    "ENTERTAINMENT_VIDEO_GAMES": f"{_TAKE_HOME} > Entertainment > Video games",
+    "FOOD_AND_DRINK_": f"{_TAKE_HOME} > Food > Eating out",
+    "FOOD_AND_DRINK_GROCERIES": f"{_TAKE_HOME} > Food > Groceries",
+    "GENERAL_MERCHANDISE_": f"{_TAKE_HOME} > Shopping > Personal",
+    "GENERAL_SERVICES_AUTOMOTIVE": f"{_TAKE_HOME} > Gas and car expenses",
+    "INCOME_INTEREST_EARNED": "Income > Interest",
+    "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT": "Transfer",
+    "LOAN_PAYMENTS_STUDENT_LOAN_PAYMENT": f"{_TAKE_HOME} > Loans > Student loans",
+    "MEDICAL_": f"{_TAKE_HOME} > Health > Medical",
+    "PERSONAL_CARE_": f"{_TAKE_HOME} > Health > Personal care",
+    "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS": f"{_TAKE_HOME} > Health > Gym",
+    "RENT_AND_UTILITIES_": f"{_TAKE_HOME} > Home > Utilities",
+    "RENT_AND_UTILITIES_INTERNET_AND_CABLE": f"{_TAKE_HOME} > Home > Internet",
+    "RENT_AND_UTILITIES_RENT": f"{_TAKE_HOME} > Home > Rent",
+    "TRANSPORTATION_": f"{_TAKE_HOME} > Vacations > Transportation",
+    "TRANSPORTATION_GAS": f"{_TAKE_HOME} > Gas and car expenses",
+    "TRANSPORTATION_PARKING": f"{_TAKE_HOME} > Gas and car expenses",
+    "TRANSPORTATION_TOLLS": f"{_TAKE_HOME} > Gas and car expenses",
+    "TRAVEL_": f"{_TAKE_HOME} > Vacations",
+}
+
+
+def bank_hint(label: str | None) -> str | None:
+    if label is None:
+        return None
+    if label in BANK_HINTS:
+        return BANK_HINTS[label]
+    best = max((p for p in _PLAID_HINTS if label.startswith(p)), key=len, default=None)
+    return _PLAID_HINTS[best] if best else None
+
+
 # Paystub line labels used by common payroll systems.
 PAY_ITEMS: list[Rule] = [
     Rule(match=r"^(Regular|Salary|Overtime|OT|Holiday|PTO|Vacation|Sick)\b", category="Income"),
