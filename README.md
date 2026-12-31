@@ -101,6 +101,9 @@ List your loans in `data/loans.json` (gitignored; format in `backend/app/loans.p
 looked it up. The newest balance counts as debt in net worth, and the text in `match` finds the payments on your
 statements. Edits show after a page refresh.
 
+Loans with a `rate` and a `payment` get a payment planner: type what you can pay a month, pick an order (highest
+interest or smallest loan first), and it splits the money over your loans. The math is in `frontend/src/lib/loanPlan.ts`.
+
 ### Workplace retirement plan
 Export your plan's transaction history from Fidelity NetBenefits as CSV (`transactionHistory-*.csv`) into the
 `netbenefits` folder (or point `folders` at it). Your contributions and your employer's are read from it:
