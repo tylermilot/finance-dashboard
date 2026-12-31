@@ -312,6 +312,8 @@ export interface LiveConnection {
   history_ready: boolean
   error: string | null
   needs_login: boolean
+  /** A bank connection whose login also has investment accounts. */
+  lists_investments: boolean
   accounts: LiveAccount[]
 }
 

@@ -49,6 +49,7 @@ class ConnectionView(BaseModel):
     history_ready: bool
     error: str | None
     needs_login: bool
+    lists_investments: bool
     accounts: list[LiveAccountView]
 
 
@@ -71,8 +72,9 @@ class LiveStatus(BaseModel):
 
 
 class StartLink(BaseModel):
-    kind: Kind = "bank"
-    # To sign in again to a bank that is already connected.
+    # "bank" when left out, or what the connection already is.
+    kind: Kind | None = None
+    # To sign in again to a bank that is already connected; with another kind, to allow that too.
     connection_id: str | None = None
 
 

@@ -8,7 +8,7 @@ from app.api.live import plaid_client
 from app.live import file
 from app.main import app
 from app.models import Account, AccountType, FinanceData
-from tests.live.fake_plaid import FakePlaid
+from tests.live.fake_plaid import FakePlaid, raw_account
 
 HEADERS = {"X-Dashboard": "1"}
 
@@ -103,6 +103,40 @@ def test_signing_in_again_uses_no_login(api, plaid):
     assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "done"}
     status = api.get("/api/live").json()
     assert status["logins_used"] == 1 and not status["connections"][0]["needs_login"]
+
+
+def test_a_broker_connected_as_a_bank_can_be_switched_without_a_new_login(api, plaid, isolated_data_dir):
+    plaid.accounts = [raw_account("acc-ira", "investment", "roth", "2222", 1100.0)]
+    status = connect(api, plaid)
+    [item] = status["connections"]
+    assert item["accounts"] == [] and item["lists_investments"]
+    plaid.sessions = []
+    link = api.post("/api/live/link", json={"connection_id": item["id"], "kind": "investments"}).json()
+    asked = plaid.calls[-1][1]
+    assert asked["additional_consented_products"] == ["investments"] and "products" not in asked and asked["access_token"]
+    plaid.finish_login()  # Plaid lists the same login as a result again
+    assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "done"}
+    status = api.get("/api/live").json()
+    [item] = status["connections"]
+    assert (status["logins_used"], item["kind"], item["lists_investments"]) == (1, "investments", False)
+    assert [a["id"] for a in item["accounts"]] == ["acc-ira"]
+    assert len(file.load(isolated_data_dir).connections[0].holdings) == 2
+
+
+def test_the_same_login_twice_stays_one_connection_with_its_choices(api, plaid):
+    connect(api, plaid)
+    api.post("/api/live/connections/item-1/accounts/acc-card", json={"use_as": "new"})
+    [item] = connect(api, plaid)["connections"]
+    assert [a["use_as"] for a in item["accounts"]] == ["new"]
+
+
+def test_closing_the_permission_page_leaves_the_connection_as_it_was(api, plaid):
+    item = connect(api, plaid)["connections"][0]["id"]
+    plaid.sessions = []
+    link = api.post("/api/live/link", json={"connection_id": item, "kind": "investments"}).json()
+    plaid.sessions = [{"finished_at": "2030-03-10T00:00:00Z", "exit": {"error": None}}]
+    assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "cancelled"}
+    assert api.get("/api/live").json()["connections"][0]["kind"] == "bank"
 
 
 def test_stops_at_the_login_limit(api, plaid, isolated_data_dir):
