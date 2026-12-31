@@ -8,7 +8,7 @@ from app.api.live import plaid_client
 from app.live import file
 from app.main import app
 from app.models import Account, AccountType, FinanceData
-from tests.live.fake_plaid import FakePlaid, raw_account
+from tests.live.fake_plaid import FakePlaid
 
 HEADERS = {"X-Dashboard": "1"}
 
@@ -29,7 +29,7 @@ def api():
 
 
 def connect(api, plaid) -> dict:
-    link = api.post("/api/live/link", json={"kind": "bank"}).json()
+    link = api.post("/api/live/link", json={}).json()
     plaid.finish_login()
     assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "done"}
     return api.get("/api/live").json()
@@ -41,9 +41,10 @@ def test_says_when_there_are_no_keys(api):
 
 
 def test_connecting_a_bank(api, plaid, isolated_data_dir):
-    link = api.post("/api/live/link", json={"kind": "bank"}).json()
+    link = api.post("/api/live/link", json={}).json()
     asked = plaid.calls[-1][1]
     assert asked["products"] == ["transactions"] and asked["transactions"] == {"days_requested": 730}
+    assert asked["additional_consented_products"] == ["investments"]
     finish = f"/api/live/link/{link['id']}/finish"
     assert api.post(finish).json() == {"state": "waiting"}
     assert api.get("/api/live").json()["pending"] == [link["id"]]
@@ -105,20 +106,21 @@ def test_signing_in_again_uses_no_login(api, plaid):
     assert status["logins_used"] == 1 and not status["connections"][0]["needs_login"]
 
 
-def test_a_broker_connected_as_a_bank_can_be_switched_without_a_new_login(api, plaid, isolated_data_dir):
-    plaid.accounts = [raw_account("acc-ira", "investment", "roth", "2222", 1100.0)]
+def test_investments_turned_down_at_first_can_be_allowed_without_a_new_login(api, plaid, isolated_data_dir):
+    plaid.accounts = plaid.invested
+    plaid.errors["/investments/holdings/get"] = ["ADDITIONAL_CONSENT_REQUIRED"]
     status = connect(api, plaid)
     [item] = status["connections"]
     assert item["accounts"] == [] and item["lists_investments"]
     plaid.sessions = []
-    link = api.post("/api/live/link", json={"connection_id": item["id"], "kind": "investments"}).json()
+    link = api.post("/api/live/link", json={"connection_id": item["id"], "allow_investments": True}).json()
     asked = plaid.calls[-1][1]
     assert asked["additional_consented_products"] == ["investments"] and "products" not in asked and asked["access_token"]
     plaid.finish_login()  # Plaid lists the same login as a result again
     assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "done"}
     status = api.get("/api/live").json()
     [item] = status["connections"]
-    assert (status["logins_used"], item["kind"], item["lists_investments"]) == (1, "investments", False)
+    assert (status["logins_used"], item["lists_investments"]) == (1, False)
     assert [a["id"] for a in item["accounts"]] == ["acc-ira"]
     assert len(file.load(isolated_data_dir).connections[0].holdings) == 2
 
@@ -130,13 +132,15 @@ def test_the_same_login_twice_stays_one_connection_with_its_choices(api, plaid):
     assert [a["use_as"] for a in item["accounts"]] == ["new"]
 
 
-def test_closing_the_permission_page_leaves_the_connection_as_it_was(api, plaid):
+def test_closing_the_permission_page_leaves_the_connection_as_it_was(api, plaid, isolated_data_dir):
+    plaid.accounts = plaid.accounts + plaid.invested
+    plaid.errors["/investments/holdings/get"] = ["ADDITIONAL_CONSENT_REQUIRED"]
     item = connect(api, plaid)["connections"][0]["id"]
     plaid.sessions = []
-    link = api.post("/api/live/link", json={"connection_id": item, "kind": "investments"}).json()
+    link = api.post("/api/live/link", json={"connection_id": item, "allow_investments": True}).json()
     plaid.sessions = [{"finished_at": "2030-03-10T00:00:00Z", "exit": {"error": None}}]
     assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "cancelled"}
-    assert api.get("/api/live").json()["connections"][0]["kind"] == "bank"
+    assert not file.load(isolated_data_dir).connections[0].investments_allowed
 
 
 def test_stops_at_the_login_limit(api, plaid, isolated_data_dir):

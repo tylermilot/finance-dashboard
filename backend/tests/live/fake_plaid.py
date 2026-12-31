@@ -30,6 +30,7 @@ class FakePlaid:
         self.errors: dict[str, list[str]] = {}
         self.sessions: list[dict] = []
         self.accounts = [raw_account("acc-card", "credit", "credit card", "1111", 250.0, 5000.0)]
+        self.invested = [raw_account("acc-ira", "investment", "roth", "2222", 1100.0)]
         self.pages = [{"added": [raw_transaction(1, "2030-02-20", 40.0), raw_transaction(2, "2030-03-05", 60.0)]}]
 
     def client(self) -> PlaidClient:
@@ -71,7 +72,7 @@ class FakePlaid:
 
     def investments_holdings_get(self, body):
         return {
-            "accounts": [raw_account("acc-ira", "investment", "roth", "2222", 1100.0)],
+            "accounts": self.invested,
             "securities": [
                 {"security_id": "s1", "name": "Sample Index ETF", "ticker_symbol": "SMPL", "type": "etf"},
                 {"security_id": "s2", "name": "Sample Cash", "ticker_symbol": None, "type": "cash", "is_cash_equivalent": True},

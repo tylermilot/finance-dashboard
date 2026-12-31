@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import uuid4
 
-from app.live.file import Connection, Kind, LiveFile, PendingLink
+from app.live.file import Connection, LiveFile, PendingLink
 from app.live.plaid import PlaidClient, PlaidError
 from app.live.sync import HISTORY_DAYS
 
@@ -18,30 +18,31 @@ State = Literal["waiting", "done", "cancelled"]
 _KEPT = timedelta(hours=6)
 # The page itself stops working after half an hour; one never finished by now was closed.
 _GIVEN_UP = timedelta(hours=1)
-_PRODUCT = {"bank": "transactions", "investments": "investments"}
 
 
-def start(live: LiveFile, plaid: PlaidClient, kind: Kind | None = None, again: Connection | None = None) -> tuple[PendingLink, str]:
-    """again: a connected bank to sign in to once more, which uses up no login. With another kind, it also asks
-    your permission to read that kind, and the connection becomes that kind.
+def start(
+    live: LiveFile, plaid: PlaidClient, again: Connection | None = None, allow_investments: bool = False,
+) -> tuple[PendingLink, str]:
+    """again: a connected bank to sign in to once more, which uses up no login. allow_investments then also asks
+    to read its investment accounts; a new sign-in always asks.
     """
-    kind = kind or (again.kind if again else "bank")
     body = {
         "client_name": "Finance Dashboard", "language": "en", "country_codes": ["US"],
         "user": {"client_user_id": "me"}, "hosted_link": {},
     }
     if again:
         body["access_token"] = again.access_token
-        if kind == "investments" and not again.holdings:  # not allowed yet
-            body["additional_consented_products"] = [_PRODUCT[kind]]
     else:
-        body["products"] = [_PRODUCT[kind]]
-        if kind == "bank":
-            body["transactions"] = {"days_requested": HISTORY_DAYS}
+        body["products"] = ["transactions"]
+        body["transactions"] = {"days_requested": HISTORY_DAYS}
+    if again is None or allow_investments:
+        # Listed here and not under products, which would hide every bank without investments.
+        body["additional_consented_products"] = ["investments"]
     answer = plaid.post("/link/token/create", body)
     pending = PendingLink(
-        id=uuid4().hex, link_token=answer["link_token"], kind=kind, environment=plaid.environment,
+        id=uuid4().hex, link_token=answer["link_token"], environment=plaid.environment,
         created=datetime.now(UTC), connection_id=again.id if again else None,
+        allow_investments=again is not None and allow_investments,
     )
     live.pending.append(pending)
     return pending, answer["hosted_link_url"]
@@ -57,7 +58,7 @@ def finish(live: LiveFile, plaid: PlaidClient, pending: PendingLink) -> tuple[St
         sessions = []
     results = [r for s in sessions for r in (s.get("results") or {}).get("item_add_results") or []]
     if results and not pending.connection_id:
-        connected = [_connect(live, plaid, pending.kind, r) for r in results]
+        connected = [_connect(live, plaid, r) for r in results]
         live.pending.remove(pending)  # last, so a failed exchange is tried again
         return "done", connected
     finished = [s for s in sessions if s.get("finished_at")]
@@ -66,10 +67,9 @@ def finish(live: LiveFile, plaid: PlaidClient, pending: PendingLink) -> tuple[St
         live.pending.remove(pending)
         if pending.connection_id and (results or not finished[-1].get("exit")):
             again = [c for c in live.connections if c.id == pending.connection_id]
-            for c in again:
-                if c.kind != pending.kind:
-                    c.kind, c.cursor, c.history_ready = pending.kind, None, False
-                    c.transactions = []
+            if pending.allow_investments:
+                for c in again:
+                    c.investments_allowed, c.history_ready = True, False
             return "done", again
         return "cancelled", []
     if datetime.now(UTC) - pending.created > _GIVEN_UP:
@@ -78,10 +78,10 @@ def finish(live: LiveFile, plaid: PlaidClient, pending: PendingLink) -> tuple[St
     return "waiting", []
 
 
-def _connect(live: LiveFile, plaid: PlaidClient, kind: Kind, result: dict) -> Connection:
+def _connect(live: LiveFile, plaid: PlaidClient, result: dict) -> Connection:
     answer = plaid.post("/item/public_token/exchange", {"public_token": result["public_token"]})
     connection = Connection(
-        id=answer["item_id"], access_token=answer["access_token"], kind=kind, environment=plaid.environment,
+        id=answer["item_id"], access_token=answer["access_token"], investments_allowed=True, environment=plaid.environment,
         institution=(result.get("institution") or {}).get("name") or "Bank",
     )
     # The same login connected twice: keep one, with the choices made for its accounts.

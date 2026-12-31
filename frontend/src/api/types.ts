@@ -307,12 +307,11 @@ export interface LiveAccount {
 export interface LiveConnection {
   id: string
   institution: string
-  kind: 'bank' | 'investments'
   last_sync: string | null
   history_ready: boolean
   error: string | null
   needs_login: boolean
-  /** A bank connection whose login also has investment accounts. */
+  /** The login has investment accounts that aren't allowed yet. */
   lists_investments: boolean
   accounts: LiveAccount[]
 }

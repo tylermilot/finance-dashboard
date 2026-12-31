@@ -115,7 +115,7 @@ newest statements are filled in. It only reads; it can't move money.
    ```json
    { "client_id": "", "secret": "", "environment": "sandbox" }
    ```
-3. Refresh the dashboard, pick **Connect a bank or card**, and sign in to a made-up bank with `user_good` / `pass_good`.
+3. Refresh the dashboard, pick **Connect an account**, and sign in to a made-up bank with `user_good` / `pass_good`.
    Made-up banks never count in the other panels.
 4. For real banks, get Plaid's free Trial plan, then change `environment` to `production` and use the Production secret.
 
