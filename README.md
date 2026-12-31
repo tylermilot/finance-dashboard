@@ -95,8 +95,9 @@ Split one with a friend? Set `share` to your part. Edits show after a page refre
 ### Credit
 The Credit panel shows the last purchase on every credit card and warns you when a card has gone almost a year without
 one. It also goes through the five things that make up a credit score, using the balances, limits and fees on your
-statements. Type your scores, and what only a credit report says, into `data/credit.json` (gitignored; format in
-`backend/app/credit_file.py`). Edits show after a page refresh.
+statements. No service gives individuals their score automatically, so type it in with **Add a score**, along with what
+only a credit report says and when each card was opened. It is saved in `data/credit.json` (gitignored; format in
+`backend/app/credit_file.py`), which is also where to list cards you closed or only use as an authorized user.
 
 ### Loans
 List your loans in `data/loans.json` (gitignored; format in `backend/app/loans.py`) with what you owed on each date you

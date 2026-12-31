@@ -252,15 +252,23 @@ export interface CreditFactor {
   action: string
 }
 
+export interface CreditScore {
+  date: string
+  score: number
+  model: string
+  source: string | null
+  /** The scale this kind of score is on. */
+  low: number
+  high: number
+  band: string | null
+  /** From the last score of the same kind. */
+  change: number | null
+}
+
 export interface Credit {
-  score: {
-    date: string
-    score: number
-    model: string
-    source: string | null
-    band: string
-    change: number | null
-  } | null
+  score: CreditScore | null
+  /** Newest first. */
+  history: CreditScore[]
   /** Over the cards whose statements print a limit. */
   used: number
   limit: number

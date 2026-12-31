@@ -100,12 +100,38 @@ def test_age_is_only_rated_when_the_opening_dates_are_known():
     assert factor(known, "New credit").rating == "good"
 
 
+def test_age_leaves_out_cards_you_only_use():
+    credit = compute([buy("a", "2030-06-01"), buy("b", "2010-01-01")], cards=("a", "b"),
+                     file=CreditFile(opened={"a": date(2029, 12, 31)}, authorized_user=["b"]))
+    assert factor(credit, "Length of history").rating == "improve"
+
+
 def test_score_band_and_change_since_the_last_one_of_the_same_kind():
     scores = [CreditScore(date=date(2030, m, 1), score=s, model=model)
               for m, s, model in ((1, 700, "FICO 8"), (6, 650, "VantageScore 3.0"), (9, 745, "FICO 8"))]
     score = compute(file=CreditFile(scores=scores)).score
     assert (score.score, score.band, score.change) == (745, "Very good", 45)
     assert compute().score is None
+
+
+def test_bankcard_scores_have_their_own_scale_and_no_band():
+    credit = compute(file=CreditFile(scores=[CreditScore(date=date(2030, 1, 1), score=870, model="FICO Bankcard Score 8")]))
+    assert (credit.score.low, credit.score.high, credit.score.band) == (250, 900, None)
+
+
+def test_history_is_newest_first_and_compares_the_same_kind():
+    scores = [CreditScore(date=date(2030, m, 1), score=s, model=model)
+              for m, s, model in ((3, 710, "FICO 8"), (1, 700, "FICO 8"), (2, 650, "VantageScore 3.0"))]
+    assert [(s.score, s.change) for s in compute(file=CreditFile(scores=scores)).history] == [(710, 10), (650, None), (700, None)]
+
+
+def test_a_newer_score_keeps_what_the_last_one_said_for_a_year():
+    def rated(day):
+        scores = [CreditScore(date=date.fromisoformat(day), score=700, inquiries=4, on_time_percent=90), CreditScore(date=TODAY, score=701)]
+        credit = compute(file=CreditFile(scores=scores))
+        return factor(credit, "New credit").rating, factor(credit, "Payment history").rating
+    assert rated("2030-06-01") == ("improve", "improve")
+    assert rated("2029-06-01") == ("unknown", "good")
 
 
 def test_mix_counts_open_loans():

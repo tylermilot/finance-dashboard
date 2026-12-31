@@ -1,10 +1,13 @@
 import type { CardStatus, Credit, CreditFactor } from '../api/types'
 import { useApi } from '../api/useApi'
 import { Panel } from '../components/Panel'
+import { useDataSource } from '../context/dataSource'
 import { formatDate, formatMoney, formatMonth, formatPercent, formatWholeMoney } from '../lib/format'
+import { OpenedForm, ScoreChange, ScoreForm, ScoreHistory } from './CreditForms'
 
 export function CreditPanel() {
   const state = useApi<Credit>('/api/credit')
+  const real = useDataSource().source === 'real'
   return (
     <Panel title="Credit" state={state}>
       {(credit) =>
@@ -13,11 +16,14 @@ export function CreditPanel() {
         ) : (
           <>
             <UnusedAlert cards={credit.cards} />
-            <Headline credit={credit} />
+            <Headline credit={credit} real={real} />
+            {real && <ScoreForm last={credit.score} />}
+            {credit.history.length > 0 && <ScoreHistory scores={credit.history} editable={real} />}
             <h3 className="subhead">Last purchase on each card</h3>
             <CardTable cards={credit.cards} />
             <h3 className="subhead">What makes up your score</h3>
             <Factors factors={credit.factors} />
+            {real && <OpenedForm cards={credit.cards.filter((c) => c.level !== 'not_yours')} />}
             <p className="muted small">
               The weights are FICO’s; other scores use the same factors with different weights. Ratings come from your
               statements, so your credit report may show more.
@@ -57,29 +63,27 @@ function UnusedAlert({ cards }: { cards: CardStatus[] }) {
   )
 }
 
-function Headline({ credit: { score, used, limit } }: { credit: Credit }) {
+function Headline({ credit: { score, used, limit }, real }: { credit: Credit; real: boolean }) {
   return (
     <div className="headline">
       {score ? (
         <div>
           <div className="big">{score.score}</div>
           <div className="muted">
-            {score.band}, {score.model}{score.source && ` from ${score.source}`}, {formatDate(score.date)}
+            {score.band ? `${score.band}, ` : `out of ${score.high}, `}{score.model}{score.source && ` from ${score.source}`}, {formatDate(score.date)}
           </div>
         </div>
       ) : (
         <div>
           <div className="big muted">No score yet</div>
-          <div className="muted">Add your latest one to <code>data/credit.json</code> (the README shows how).</div>
+          <div className="muted">{real ? 'Your bank or card app may show it for free, such as Citi’s.' : 'Switch to Real data to add yours.'}</div>
         </div>
       )}
       <dl className="totals">
         {score?.change != null && (
           <>
             <dt>Since the last score</dt>
-            <dd className={score.change < 0 ? 'negative' : 'positive'}>
-              {score.change < 0 ? `−${-score.change}` : `+${score.change}`} points
-            </dd>
+            <dd><ScoreChange change={score.change} /> points</dd>
           </>
         )}
         {limit > 0 && (
