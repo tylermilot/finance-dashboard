@@ -63,6 +63,10 @@ def test_newest_balance_counts_as_debt_in_net_worth():
     assert (worth.total_liabilities, worth.net_worth) == (600.0, -600.0)
 
 
+def test_paid_off_loan_is_left_out_of_net_worth():
+    assert compute_net_worth(source(loan(("2030-01-31", 1100.0), ("2030-06-30", 0.0)))).groups == []
+
+
 def test_mock_loans_match_the_mock_accounts():
     got = compute_loans(MockDataSource())
     assert [s.state for s in got.loans] == ["open", "open"] and got.found == []

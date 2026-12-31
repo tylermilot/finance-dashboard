@@ -57,7 +57,7 @@ def compute_net_worth(source: DataSource) -> NetWorth:
 
     for account in source.accounts():
         snap = latest.get(account.id)
-        if snap is None:
+        if snap is None or (account.type is AccountType.LOAN and snap.balance == 0):  # a paid-off loan is gone
             continue
         group = groups.setdefault(
             account.type,
