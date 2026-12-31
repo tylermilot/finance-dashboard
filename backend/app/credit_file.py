@@ -10,13 +10,14 @@
       "authorized_user": ["bank-cc-2222"]
     }
 
-Everything is optional. on_time_percent and inquiries (applications for credit in
+The Credit panel's form fills in scores and opened. Everything is optional. on_time_percent and inquiries (applications for credit in
 the last 12 months) are on most credit reports. opened: when each card was
 opened; without it, a card counts from its first statement. closed: cards you no
 longer have, left off the panel. authorized_user: cards that belong to someone
 else and that you can use; the panel never asks you to keep those in use.
 """
 
+import os
 from datetime import date
 from pathlib import Path
 
@@ -50,3 +51,12 @@ def load(data_dir: Path) -> CreditFile:
     if not path.exists():
         return CreditFile()
     return CreditFile.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def save(file: CreditFile, data_dir: Path) -> None:
+    """Written to a second file first, so a crash halfway can't lose the scores."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    path = data_dir / FILENAME
+    draft = path.with_suffix(".tmp.json")
+    draft.write_text(file.model_dump_json(indent=2, exclude_defaults=True), encoding="utf-8")
+    os.replace(draft, path)

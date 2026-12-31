@@ -65,13 +65,19 @@ class ScoreNow(BaseModel):
     score: int
     model: str
     source: str | None
-    band: str
+    # The scale this kind of score is on.
+    low: int
+    high: int
+    # None on the bankcard scale, which the usual names don't fit.
+    band: str | None
     # From the score before it, if it is the same kind.
     change: int | None
 
 
 class Credit(BaseModel):
     score: ScoreNow | None
+    # Every score, newest first; score is the first one.
+    history: list[ScoreNow]
     # Over the cards whose statements print a limit.
     used: float
     limit: float
@@ -115,7 +121,13 @@ def _card(a: Account, transactions: list[Transaction], balances: list[BalanceSna
     )
 
 
-def _band(score: int, model: str) -> str:
+def score_range(model: str) -> tuple[int, int]:
+    return (250, 900) if "bankcard" in model.lower() else (300, 850)
+
+
+def _band(score: int, model: str) -> str | None:
+    if "bankcard" in model.lower():
+        return None
     if "vantage" in model.lower():
         steps = ((781, "Excellent"), (661, "Good"), (601, "Fair"), (500, "Poor"))
     else:
@@ -123,13 +135,21 @@ def _band(score: int, model: str) -> str:
     return next((name for low, name in steps if score >= low), "Very poor" if "vantage" in model.lower() else "Poor")
 
 
-def _score(scores: list[CreditScore]) -> ScoreNow | None:
-    if not scores:
-        return None
-    *before, now = sorted(scores, key=lambda s: s.date)
-    same = [s for s in before if s.model == now.model]
-    return ScoreNow(date=now.date, score=now.score, model=now.model, source=now.source, band=_band(now.score, now.model),
-                    change=now.score - same[-1].score if same else None)
+def _history(scores: list[CreditScore]) -> list[ScoreNow]:
+    out: list[ScoreNow] = []
+    last: dict[str, int] = {}
+    for s in sorted(scores, key=lambda s: s.date):
+        low, high = score_range(s.model)
+        out.append(ScoreNow(date=s.date, score=s.score, model=s.model, source=s.source, low=low, high=high, band=_band(s.score, s.model),
+                            change=s.score - last[s.model] if s.model in last else None))
+        last[s.model] = s.score
+    return out[::-1]
+
+
+def _last_known(scores: list[CreditScore], field: str, today: date) -> float | None:
+    """The newest answer from the past year, so a score typed in without it doesn't lose it."""
+    known = [s for s in scores if getattr(s, field) is not None and (today - s.date).days <= 365]
+    return getattr(max(known, key=lambda s: s.date), field) if known else None
 
 
 def _count(n: int, one: str, many: str | None = None) -> str:
@@ -240,17 +260,17 @@ def compute_credit(source: DataSource, today: date | None = None) -> Credit:
 
     loan_ids = {a.id for a in accounts if a.type is AccountType.LOAN}
     owed = {b.account_id: b.balance for b in sorted(balances, key=lambda b: b.date) if b.account_id in loan_ids}
-    latest = max(file.scores, key=lambda s: s.date, default=None)
+    history = _history(file.scores)
     with_limit = [c for c in cards if c.limit and c.balance is not None]
     return Credit(
-        score=_score(file.scores),
+        score=history[0] if history else None, history=history,
         used=round(sum(max(c.balance, 0) for c in with_limit), 2), limit=round(sum(c.limit for c in with_limit), 2),
         cards=cards,
         factors=[
-            _payment_history(on_cards, latest.on_time_percent if latest else None, today),
+            _payment_history(on_cards, _last_known(file.scores, "on_time_percent", today), today),
             _amounts_owed(cards),
-            _length(cards, today),
-            _new_credit(cards, latest.inquiries if latest else None, today),
+            _length([c for c in cards if c.level != "not_yours"], today),
+            _new_credit(cards, _last_known(file.scores, "inquiries", today), today),
             _mix(cards, sum(1 for v in owed.values() if v > 0)),
         ],
     )

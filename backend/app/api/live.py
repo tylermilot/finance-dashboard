@@ -1,17 +1,17 @@
 """Live accounts: what is connected, connecting more, and refreshing.
 
-The only part of the API that changes anything, so those calls need the X-Dashboard header. A browser
-won't let another website send it here without permission, which main.py never gives.
+Calls that change something need the X-Dashboard header (see app.api.deps).
 """
 
 from datetime import UTC, date, datetime, timedelta
 from threading import Lock
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app import store
+from app.api.deps import from_dashboard
 from app.config import load_settings
 from app.live import file, link, merge
 from app.live.file import NEW, SKIP, Connection, LiveFile
@@ -90,11 +90,6 @@ class Choice(BaseModel):
     use_as: str
 
 
-def _from_dashboard(x_dashboard: Annotated[str | None, Header()] = None) -> None:
-    if x_dashboard is None:
-        raise HTTPException(403, "missing X-Dashboard header")
-
-
 def plaid_client() -> PlaidClient:
     keys = load_keys(load_settings().data_dir)
     if keys is None:
@@ -103,7 +98,7 @@ def plaid_client() -> PlaidClient:
 
 
 router = APIRouter(prefix="/api/live", tags=["live"])
-changes = APIRouter(dependencies=[Depends(_from_dashboard)])
+changes = APIRouter(dependencies=[Depends(from_dashboard)])
 Plaid = Annotated[PlaidClient, Depends(plaid_client)]
 
 
