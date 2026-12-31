@@ -7,11 +7,11 @@ from app.live.file import Connection, LiveFile
 from app.live.plaid import PlaidError, load_keys
 from app.live.sync import sync
 from app.models import AccountType, HoldingKind
-from tests.live.fake_plaid import TODAY, FakePlaid, raw_account, raw_transaction
+from tests.live.fake_plaid import TODAY, FakePlaid, raw_transaction
 
 
-def connection(kind="bank", **extra) -> Connection:
-    return Connection(id="item-1", institution="Sample Bank", kind=kind, environment="production", access_token="x", **extra)
+def connection(**extra) -> Connection:
+    return Connection(id="item-1", institution="Sample Bank", environment="production", access_token="x", **extra)
 
 
 def test_bank_sync_reads_accounts_balances_and_transactions():
@@ -68,14 +68,16 @@ def test_a_problem_is_noted_and_old_data_kept():
 
 
 def test_investments_sync_reads_holdings_and_only_money_moved():
-    c = connection("investments")
-    sync(c, FakePlaid().client(), TODAY)
+    plaid, c = FakePlaid(), connection(investments_allowed=True)
+    plaid.accounts = plaid.invested
+    sync(c, plaid.client(), TODAY)
+    assert not any(path == "/transactions/sync" for path, _ in plaid.calls)
     assert c.accounts[0].type is AccountType.RETIREMENT
     assert [(h.symbol, h.kind, h.value, h.cost) for h in c.holdings] == [
         ("SMPL", HoldingKind.ETF, 1000.0, 800.0), ("Sample Cash", HoldingKind.CASH, 100.0, None)]
     assert [(t.description, t.amount) for t in c.transactions] == [("Sample Bank contribution", 200.0)]
     assert [p.amount for p in c.contributions] == [50.0]
-    sync(c, FakePlaid().client(), TODAY)
+    sync(c, plaid.client(), TODAY)
     assert (len(c.transactions), len(c.contributions)) == (1, 1)
 
 
@@ -88,11 +90,53 @@ def test_account_types(kind, subtype, want):
     assert convert.account_type(kind, subtype) is want
 
 
-def test_a_bank_connection_leaves_investment_accounts_to_the_other_kind():
-    plaid, c = FakePlaid(), connection()
-    plaid.accounts.append(raw_account("acc-ira", "investment", "roth", "2222", 1100.0))
+def both() -> tuple[FakePlaid, Connection]:
+    plaid = FakePlaid()
+    plaid.accounts += plaid.invested
+    return plaid, connection(investments_allowed=True)
+
+
+def test_one_login_can_have_a_card_and_investments():
+    plaid, c = both()
+    plaid.pages[0]["added"].append(raw_transaction(9, "2030-03-02", -200.0, account_id="acc-ira"))  # the broker lists it too
+    for _ in range(2):
+        sync(c, plaid.client(), TODAY)
+        assert [a.id for a in c.accounts] == ["acc-card", "acc-ira"]
+        assert [(b.account_id, b.balance) for b in c.balances] == [("acc-card", 250.0), ("acc-ira", 1100.0)]
+        assert [(t.account_id, t.amount) for t in c.transactions] == [("acc-card", -40.0), ("acc-ira", 200.0), ("acc-card", -60.0)]
+        assert len(c.holdings) == 2
+    assert c.history_ready and not c.lists_investments
+
+
+def test_investments_wait_until_they_are_allowed():
+    plaid, c = both()
+    c.investments_allowed = False
     sync(c, plaid.client(), TODAY)
-    assert [a.id for a in c.accounts] == ["acc-card"] and len(c.balances) == 1
+    assert [a.id for a in c.accounts] == ["acc-card"] and len(c.balances) == 1 and c.lists_investments
+
+
+def test_turning_investments_down_keeps_the_bank_side():
+    plaid, c = both()
+    plaid.errors["/investments/holdings/get"] = ["ADDITIONAL_CONSENT_REQUIRED"]
+    sync(c, plaid.client(), TODAY)
+    assert c.error is None and c.last_sync and c.lists_investments
+    assert [a.id for a in c.accounts] == ["acc-card"] and len(c.transactions) == 2
+
+
+def test_keeps_checking_while_investments_are_not_ready():
+    plaid, c = both()
+    c.history_ready = True
+    plaid.errors["/investments/holdings/get"] = ["PRODUCT_NOT_READY"]
+    sync(c, plaid.client(), TODAY)
+    assert c.error is None and not c.history_ready and len(c.transactions) == 2
+    sync(c, plaid.client(), TODAY)
+    assert len(c.holdings) == 2
+
+
+def test_a_file_from_before_one_button_still_loads():
+    old = connection().model_dump(exclude={"investments_allowed"})
+    assert Connection(**old, kind="investments").investments_allowed
+    assert not Connection(**old, kind="bank").investments_allowed
 
 
 @pytest.mark.parametrize("security, want", [

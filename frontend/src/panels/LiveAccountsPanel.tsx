@@ -11,8 +11,6 @@ const POLL_MS = 4000
 /** Between refreshes while Plaid is still fetching a new bank's older transactions. */
 const HISTORY_MS = 15000
 
-type Kind = LiveConnection['kind']
-
 export function LiveAccountsPanel() {
   const state = useApi<LiveStatus>('/api/live')
   const { source } = useDataSource()
@@ -108,7 +106,7 @@ function Connected({ status }: { status: LiveStatus }) {
     return () => window.clearTimeout(timer)
   }, [fetching, busy, run])
 
-  const signIn = (body: { kind: Kind } | { connection_id: string; kind?: Kind }) => {
+  const signIn = (body: { connection_id?: string; allow_investments?: boolean }) => {
     // Opened right on the click, or the browser would block it as a pop-up.
     const tab = window.open('', '_blank')
     if (tab) tab.opener = null
@@ -124,10 +122,10 @@ function Connected({ status }: { status: LiveStatus }) {
     })
   }
 
-  const connect = (kind: Kind) => {
+  const connect = () => {
     const left = status.logins_allowed - status.logins_used
     if (real && !window.confirm(`This uses 1 of your ${left} logins left on Plaid's free plan, for good. Continue?`)) return
-    signIn({ kind })
+    signIn({})
   }
 
   const disconnect = (c: LiveConnection) => {
@@ -151,8 +149,7 @@ function Connected({ status }: { status: LiveStatus }) {
         </div>
       )}
       <div className="controls">
-        <button type="button" className="button" disabled={busy || full} onClick={() => connect('bank')}>Connect a bank or card</button>
-        <button type="button" className="button" disabled={busy || full} onClick={() => connect('investments')}>Connect investments</button>
+        <button type="button" className="button" disabled={busy || full} onClick={connect}>Connect an account</button>
         {connections.length > 0 && (
           <button type="button" className="button" disabled={busy} onClick={() => run(() => changeApi('POST', '/api/live/sync'))}>
             {busy ? 'Working…' : 'Refresh now'}
@@ -165,7 +162,7 @@ function Connected({ status }: { status: LiveStatus }) {
       {connections.map((c) => (
         <ConnectionTable
           key={c.id} connection={c} status={status} busy={busy}
-          onSignIn={(kind) => signIn({ connection_id: c.id, kind })} onDisconnect={() => disconnect(c)}
+          onSignIn={(allow_investments) => signIn({ connection_id: c.id, allow_investments })} onDisconnect={() => disconnect(c)}
           onChoose={(account, use_as) =>
             run(() => changeApi('POST', `/api/live/connections/${encodeURIComponent(c.id)}/accounts/${encodeURIComponent(account.id)}`, { use_as }))
           }
@@ -179,8 +176,7 @@ interface ConnectionProps {
   connection: LiveConnection
   status: LiveStatus
   busy: boolean
-  /** kind: to allow reading that too. */
-  onSignIn: (kind?: Kind) => void
+  onSignIn: (allowInvestments: boolean) => void
   onDisconnect: () => void
   onChoose: (account: LiveAccount, useAs: string) => void
 }
@@ -196,13 +192,13 @@ function ConnectionTable({ connection: c, status, busy, onSignIn, onDisconnect, 
       {c.error && (
         <p className="error">
           {c.error}.{' '}
-          {c.needs_login && <button type="button" className="link-button" disabled={busy} onClick={() => onSignIn()}>Sign in again</button>}
+          {c.needs_login && <button type="button" className="link-button" disabled={busy} onClick={() => onSignIn(false)}>Sign in again</button>}
         </p>
       )}
-      {c.accounts.length === 0 && c.lists_investments && (
+      {c.lists_investments && (
         <>
-          <p>This login has investment accounts, which need your permission. It uses no new login.</p>
-          <p><button type="button" className="button" disabled={busy} onClick={() => onSignIn('investments')}>Allow investments</button></p>
+          <p>This login also has investment accounts, which need your permission. It uses no new login.</p>
+          <p><button type="button" className="button" disabled={busy} onClick={() => onSignIn(true)}>Allow investments</button></p>
         </>
       )}
       {c.accounts.length > 0 && <div className="table-scroll">

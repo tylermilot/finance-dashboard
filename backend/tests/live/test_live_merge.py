@@ -27,7 +27,7 @@ def statements() -> FinanceData:
 
 def live(use_as=None, environment="production", mask="1111", type=CARD, institution="Sample Bank") -> LiveFile:
     return LiveFile(connections=[Connection(
-        id="item-1", institution=institution, kind="bank", environment=environment, access_token="x",
+        id="item-1", institution=institution, environment=environment, access_token="x",
         accounts=[LiveAccount(id="acc", name="Live card", institution=institution, type=type, mask=mask, use_as=use_as)],
         transactions=[txn("plaid-old", "acc", "2030-02-20"), txn("plaid-edge", "acc", "2030-02-28"), txn("plaid-new", "acc", "2030-03-01")],
         balances=[BalanceSnapshot(account_id="acc", date=date(2030, 3, 10), balance=250.0)],

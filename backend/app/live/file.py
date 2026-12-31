@@ -8,16 +8,13 @@ Trial plan each new sign-in uses up one of your 10 logins for good.
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from app.live.plaid import Environment
 from app.models import Account, BalanceSnapshot, Holding, RetirementContribution, Transaction
 
 FILENAME = "live.json"
-
-Kind = Literal["bank", "investments"]
 
 # What LiveAccount.use_as can be besides the id of an account from your statements.
 NEW = "new"
@@ -38,7 +35,8 @@ class Connection(BaseModel):
 
     id: str
     institution: str
-    kind: Kind
+    # You let Plaid share the login's investment accounts too.
+    investments_allowed: bool = False
     environment: Environment
     access_token: str
     # Where /transactions/sync left off.
@@ -48,7 +46,7 @@ class Connection(BaseModel):
     last_sync: datetime | None = None
     error: str | None = None
     needs_login: bool = False
-    # A bank connection whose login also lists investment accounts, which it can't read as they are.
+    # The login has investment accounts that aren't allowed yet.
     lists_investments: bool = False
     accounts: list[LiveAccount] = []
     transactions: list[Transaction] = []
@@ -57,17 +55,26 @@ class Connection(BaseModel):
     # Paid into a workplace plan.
     contributions: list[RetirementContribution] = []
 
+    @model_validator(mode="before")
+    @classmethod
+    def _from_older_file(cls, raw):
+        """A connection used to be for a bank or for investments, never both."""
+        if isinstance(raw, dict) and raw.get("kind") == "investments":
+            return {"investments_allowed": True} | raw
+        return raw
+
 
 class PendingLink(BaseModel):
     """A sign-in page that was opened and is not finished yet."""
 
     id: str
     link_token: str
-    kind: Kind
     environment: Environment
     created: datetime
     # Set when signing in again to a bank you already connected.
     connection_id: str | None = None
+    # Set when that is to allow its investment accounts.
+    allow_investments: bool = False
 
 
 class LiveFile(BaseModel):

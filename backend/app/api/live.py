@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from app import store
 from app.config import load_settings
 from app.live import file, link, merge
-from app.live.file import NEW, SKIP, Connection, Kind, LiveFile
+from app.live.file import NEW, SKIP, Connection, LiveFile
 from app.live.plaid import Environment, PlaidClient, PlaidError, load_keys
 from app.live.sync import sync
 from app.models import AccountType
@@ -44,7 +44,6 @@ class ConnectionView(BaseModel):
 
     id: str
     institution: str
-    kind: Kind
     last_sync: datetime | None
     history_ready: bool
     error: str | None
@@ -72,10 +71,10 @@ class LiveStatus(BaseModel):
 
 
 class StartLink(BaseModel):
-    # "bank" when left out, or what the connection already is.
-    kind: Kind | None = None
-    # To sign in again to a bank that is already connected; with another kind, to allow that too.
+    # To sign in again to a bank that is already connected.
     connection_id: str | None = None
+    # With connection_id: to allow its investment accounts too.
+    allow_investments: bool = False
 
 
 class LinkStarted(BaseModel):
@@ -170,7 +169,7 @@ def start_link(body: StartLink, plaid: Plaid) -> LinkStarted:
         if again is None and plaid.environment == "production" and live.logins_used >= LOGINS_ALLOWED:
             raise HTTPException(409, f"all {LOGINS_ALLOWED} logins of the Trial plan are used")
         try:
-            pending, url = link.start(live, plaid, body.kind, again)
+            pending, url = link.start(live, plaid, again, body.allow_investments)
         except PlaidError as exc:
             raise _failed(exc) from exc
         file.save(live, data_dir)
