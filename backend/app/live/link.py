@@ -16,6 +16,8 @@ State = Literal["waiting", "done", "cancelled"]
 
 # Plaid keeps a finished sign-in's result for six hours.
 _KEPT = timedelta(hours=6)
+# The page itself stops working after half an hour; one never finished by now was closed.
+_GIVEN_UP = timedelta(hours=1)
 _PRODUCT = {"bank": "transactions", "investments": "investments"}
 
 
@@ -60,7 +62,7 @@ def finish(live: LiveFile, plaid: PlaidClient, pending: PendingLink) -> tuple[St
         if pending.connection_id and not finished[-1].get("exit"):
             return "done", [c for c in live.connections if c.id == pending.connection_id]
         return "cancelled", []
-    if datetime.now(UTC) - pending.created > _KEPT:
+    if datetime.now(UTC) - pending.created > _GIVEN_UP:
         live.pending.remove(pending)
         return "cancelled", []
     return "waiting", []

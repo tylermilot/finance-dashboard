@@ -25,7 +25,8 @@ _URGENT = 30
 _FEES = "Take Home > Fees and interest"
 _LATE = re.compile(r"\blate (payment )?(fee|charge)", re.I)
 
-Level = Literal["ok", "soon", "urgent", "overdue", "unknown"]
+# not_yours: you are an authorized user, so keeping it in use is up to its owner.
+Level = Literal["ok", "soon", "urgent", "overdue", "unknown", "not_yours"]
 Rating = Literal["good", "okay", "improve", "unknown"]
 
 
@@ -98,14 +99,15 @@ def _card(a: Account, transactions: list[Transaction], balances: list[BalanceSna
     dates = [x.date for x in [*transactions, *balances]]
     newest = max(balances, key=lambda b: b.date, default=None)
     limits = [b for b in balances if b.credit_limit]
-    use_by = _a_year_after(last.date) if last else None
+    yours = a.id not in file.authorized_user
+    use_by = _a_year_after(last.date) if last and yours else None
     return CardStatus(
         id=a.id, name=a.name, institution=a.institution,
         last_used=last.date if last else None,
         last_purchase=last.description if last else None,
         last_amount=-last.amount if last else None,
         days_since=(today - last.date).days if last else None,
-        use_by=use_by, days_left=(use_by - today).days if use_by else None, level=_level(use_by, today),
+        use_by=use_by, days_left=(use_by - today).days if use_by else None, level=_level(use_by, today) if yours else "not_yours",
         known_until=max(dates, default=None),
         balance=newest.balance if newest else None,
         limit=max(limits, key=lambda b: b.date).credit_limit if limits else None,
@@ -233,8 +235,8 @@ def compute_credit(source: DataSource, today: date | None = None) -> Credit:
         _card(a, [t for t in on_cards if t.account_id == a.id], [b for b in balances if b.account_id == a.id], file, today)
         for a in mine
     ]
-    # The longest unused first; a card with no purchase on file leads the list.
-    cards.sort(key=lambda c: c.last_used or date.min)
+    # The longest unused first; a card with no purchase on file leads the list, and other people's end it.
+    cards.sort(key=lambda c: (c.level == "not_yours", c.last_used or date.min))
 
     loan_ids = {a.id for a in accounts if a.type is AccountType.LOAN}
     owed = {b.account_id: b.balance for b in sorted(balances, key=lambda b: b.date) if b.account_id in loan_ids}
