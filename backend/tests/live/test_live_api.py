@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -80,6 +82,14 @@ def test_closing_the_sign_in_page_connects_nothing(api, plaid):
     plaid.sessions = [{"finished_at": "2030-03-10T00:00:00Z", "exit": {"error": None}}]
     assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "cancelled"}
     assert api.get("/api/live").json()["pending"] == []
+
+
+def test_stops_waiting_for_a_page_that_was_never_finished(api, plaid, isolated_data_dir):
+    link = api.post("/api/live/link", json={}).json()
+    live = file.load(isolated_data_dir)
+    live.pending[0].created -= timedelta(hours=2)
+    file.save(live, isolated_data_dir)
+    assert api.post(f"/api/live/link/{link['id']}/finish").json() == {"state": "cancelled"}
 
 
 def test_signing_in_again_uses_no_login(api, plaid):

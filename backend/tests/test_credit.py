@@ -42,6 +42,12 @@ def test_alert_as_a_year_without_use_gets_close(last, level):
     assert card.days_left == (card.use_by - TODAY).days
 
 
+def test_an_authorized_users_card_is_listed_last_without_an_alert():
+    cards = compute([buy("a", "2029-01-01"), buy("b", "2030-12-01")], cards=("a", "b"), file=CreditFile(authorized_user=["a"])).cards
+    assert [(c.id, c.level) for c in cards] == [("b", "ok"), ("a", "not_yours")]
+    assert (cards[1].use_by, cards[1].last_used) == (None, date(2029, 1, 1))
+
+
 def test_payments_and_fees_do_not_count_as_use():
     [card] = compute([
         buy("a", "2030-02-01"),

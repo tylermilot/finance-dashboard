@@ -47,6 +47,16 @@ def test_a_newer_statement_replaces_the_live_days_it_covers():
     assert [t.id for t in merged.transactions] == ["s1"] and merged.balances[-1].balance == 90.0
 
 
+def test_without_a_closing_balance_the_last_purchase_is_not_repeated_when_it_posts_later():
+    data = statements()
+    data.balances = []
+    data.transactions = [txn("s1", "sample-cc-1111", "2030-02-27")]
+    found = live("sample-cc-1111")
+    found.connections[0].transactions.append(txn("plaid-other", "acc", "2030-03-02", -11.0))
+    # plaid-edge is s1 posting a day later; plaid-new has the same amount but is a second purchase.
+    assert [t.id for t in merge(data, found).transactions] == ["s1", "plaid-new", "plaid-other"]
+
+
 @pytest.mark.parametrize("use_as, environment", [(None, "production"), ("skip", "production"), ("gone-cc-9", "production"),
                                                  ("sample-cc-1111", "sandbox"), ("new", "sandbox")])
 def test_unmatched_skipped_and_made_up_accounts_never_count(use_as, environment):

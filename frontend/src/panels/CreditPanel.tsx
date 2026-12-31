@@ -97,9 +97,10 @@ function Headline({ credit: { score, used, limit } }: { credit: Credit }) {
 
 const LEVELS: Record<CardStatus['level'], string> = {
   ok: '✓ Fine', soon: '⚠ Use soon', urgent: '⚠ Use now', overdue: '⚠ Over a year', unknown: '? No purchase found',
+  not_yours: 'Authorized user',
 }
 const LEVEL_TONES: Record<CardStatus['level'], string> = {
-  ok: 'good', soon: 'warn', urgent: 'bad', overdue: 'bad', unknown: 'none',
+  ok: 'good', soon: 'warn', urgent: 'bad', overdue: 'bad', unknown: 'none', not_yours: 'none',
 }
 
 function CardTable({ cards }: { cards: CardStatus[] }) {

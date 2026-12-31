@@ -6,13 +6,15 @@
          "on_time_percent": 100, "inquiries": 1}
       ],
       "opened": {"bank-cc-0000": "2025-03-01"},
-      "closed": ["bank-cc-1111"]
+      "closed": ["bank-cc-1111"],
+      "authorized_user": ["bank-cc-2222"]
     }
 
 Everything is optional. on_time_percent and inquiries (applications for credit in
 the last 12 months) are on most credit reports. opened: when each card was
 opened; without it, a card counts from its first statement. closed: cards you no
-longer have, left off the panel.
+longer have, left off the panel. authorized_user: cards that belong to someone
+else and that you can use; the panel never asks you to keep those in use.
 """
 
 from datetime import date
@@ -40,6 +42,7 @@ class CreditFile(BaseModel):
     scores: list[CreditScore] = []
     opened: dict[str, date] = {}
     closed: list[str] = []
+    authorized_user: list[str] = []
 
 
 def load(data_dir: Path) -> CreditFile:

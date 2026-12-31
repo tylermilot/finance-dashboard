@@ -234,7 +234,7 @@ export interface CardStatus {
   /** A year after the last purchase. */
   use_by: string | null
   days_left: number | null
-  level: 'ok' | 'soon' | 'urgent' | 'overdue' | 'unknown'
+  level: 'ok' | 'soon' | 'urgent' | 'overdue' | 'unknown' | 'not_yours'
   /** The newest statement loaded; later purchases can't be seen. */
   known_until: string | null
   balance: number | null

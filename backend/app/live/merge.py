@@ -6,13 +6,16 @@ it is matched to a statement account or added as a new one. Plaid's made-up sand
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from app import categorize, store
 from app.live import file
 from app.live.file import NEW, SKIP, Connection, LiveAccount, LiveFile
-from app.models import Account, AccountType, FinanceData
+from app.models import Account, AccountType, FinanceData, Transaction
+
+# A purchase can post this long after the day a statement gives it.
+_POSTING = timedelta(days=6)
 
 _BANK = {AccountType.CHECKING, AccountType.SAVINGS}
 _INVESTMENT = {AccountType.BROKERAGE, AccountType.RETIREMENT, AccountType.CRYPTO}
@@ -36,6 +39,24 @@ def covered_until(data: FinanceData) -> dict[str, date]:
     return out | closing
 
 
+def _without_repeats(new: list[Transaction], data: FinanceData) -> list[Transaction]:
+    """Drop live transactions already in the files of an account that has no closing balance.
+
+    Such an account is only covered up to its last purchase, and that one can post live a few days later.
+    """
+    closed = {b.account_id for b in data.balances}
+    listed = [t for t in data.transactions if t.account_id not in closed]
+    out = []
+    for t in new:
+        same = next((s for s in listed if s.account_id == t.account_id and abs(s.amount - t.amount) < 0.005
+                     and timedelta(0) <= t.date - s.date <= _POSTING), None)
+        if same:
+            listed.remove(same)
+        else:
+            out.append(t)
+    return out
+
+
 def merge(data: FinanceData, live: LiveFile) -> FinanceData:
     ids = {a.id: a for a in data.accounts}
     until = covered_until(data)
@@ -56,6 +77,7 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
                 name = target.get(item.account_id)
                 if name and (name not in until or item.date > until[name]):
                     items.append(item.model_copy(update={"account_id": name}))
+    extra["transactions"] = _without_repeats(extra["transactions"], data)
     if len(accounts) == len(data.accounts) and not any(extra.values()):
         return data
     return data.model_copy(update={
