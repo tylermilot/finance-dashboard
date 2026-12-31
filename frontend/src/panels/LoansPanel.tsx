@@ -1,10 +1,13 @@
 import type { Loan, Loans } from '../api/types'
 import { useApi } from '../api/useApi'
 import { Panel } from '../components/Panel'
+import { useDataSource } from '../context/dataSource'
 import { formatDate, formatMoney, formatMonth, formatPercent } from '../lib/format'
+import { LoanPlanner } from './LoanPlanner'
 
 export function LoansPanel() {
   const state = useApi<Loans>('/api/loans')
+  const { source } = useDataSource()
   return (
     <Panel title="Loans" state={state}>
       {(data) => {
@@ -32,7 +35,14 @@ export function LoansPanel() {
                 </dl>
               )}
             </div>
-            {open.length > 0 && <OpenLoans loans={open} />}
+            {open.length > 0 ? (
+              <>
+                <OpenLoans loans={open} />
+                <LoanPlanner key={source} loans={open} storageKey={`loans:${source}`} />
+              </>
+            ) : (
+              <p className="muted small">A payment planner shows up here once you have a loan with a balance.</p>
+            )}
             <PaymentsTable title="Balance needed" loans={unknown}
               note="Payments show up on your statements, but not what is left to pay. Add the balance, or 0 if it’s paid off." />
             <PaymentsTable title="Paid off" loans={paidOff} />
