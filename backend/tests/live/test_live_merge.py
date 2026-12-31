@@ -59,6 +59,19 @@ def test_without_a_closing_balance_the_last_purchase_is_not_repeated_when_it_pos
     assert [t.id for t in merge(data, found).transactions] == ["s1", "plaid-new", "plaid-other"]
 
 
+@pytest.mark.parametrize("covered, want", [
+    ([("2030-02-01", -9.0)], ["s1"]),  # missing from the live days the statement covers: it posted after them
+    ([("2030-02-01", -9.0), ("2030-02-27", -33.0)], ["s1", "late"]),  # there already, so the later one is a second purchase
+    ([], ["s1", "late"]),  # live data doesn't go back far enough to tell
+])
+def test_a_purchase_on_the_statement_is_not_repeated_when_it_posts_after_the_closing_day(covered, want):
+    data, found = statements(), live("sample-cc-1111")
+    data.transactions = [txn("s1", "sample-cc-1111", "2030-02-26", -33.0)]
+    found.connections[0].transactions = [txn(f"c{n}", "acc", day, amount) for n, (day, amount) in enumerate(covered)]
+    found.connections[0].transactions.append(txn("late", "acc", "2030-03-01", -33.0))
+    assert [t.id for t in merge(data, found).transactions] == want
+
+
 @pytest.mark.parametrize("use_as, environment", [(None, "production"), ("skip", "production"), ("gone-cc-9", "production"),
                                                  ("sample-cc-1111", "sandbox"), ("new", "sandbox")])
 def test_unmatched_skipped_and_made_up_accounts_never_count(use_as, environment):
