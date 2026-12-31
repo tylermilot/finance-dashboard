@@ -16,8 +16,9 @@ _TAXED_INVESTMENTS = {"brokerage", "cash isa", "isa", "non-taxable brokerage acc
                       "ugma", "utma", "gic", "other", "", "education savings account", "529"}
 _CHECKING = {"checking", "paypal", "prepaid", "cash management", "ebt", ""}
 
+_COINS = {"BTC", "ETH", "CUR:BTC", "CUR:ETH"}
 _KINDS = {
-    "cash": HoldingKind.CASH, "cryptocurrency": HoldingKind.CRYPTO, "equity": HoldingKind.STOCK,
+    "equity": HoldingKind.STOCK,
     "etf": HoldingKind.ETF, "mutual fund": HoldingKind.FUND,
 }
 # Investment activity that is money moving in or out; trades, dividends and fees are not.
@@ -77,10 +78,13 @@ def money_moved(raw: dict, institution: str) -> Transaction | None:
 
 def holding(raw: dict, security: dict, today: date) -> Holding:
     name = security.get("name") or security.get("ticker_symbol") or "Unknown"
-    cash = security.get("is_cash_equivalent") or security.get("type") == "cash"
+    kind = security.get("type") or ""
+    # Plaid can call a coin cash; a money market fund does count as cash.
+    crypto = kind == "cryptocurrency" or security.get("ticker_symbol") in _COINS
+    cash = not crypto and (security.get("is_cash_equivalent") or kind == "cash")
     return Holding(
         account_id=raw["account_id"], date=today, symbol=security.get("ticker_symbol") or name, name=name,
-        kind=HoldingKind.CASH if cash else _KINDS.get(security.get("type") or "", HoldingKind.OTHER),
+        kind=HoldingKind.CRYPTO if crypto else HoldingKind.CASH if cash else _KINDS.get(kind, HoldingKind.OTHER),
         quantity=raw["quantity"], price=raw["institution_price"], value=round(raw["institution_value"], 2),
         cost=None if cash or raw.get("cost_basis") is None else round(raw["cost_basis"], 2),
     )

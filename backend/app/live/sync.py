@@ -10,6 +10,7 @@ from app.live.plaid import PlaidClient, PlaidError
 HISTORY_DAYS = 730
 _PAGE = 500
 _LOGIN_ERRORS = {"ITEM_LOGIN_REQUIRED", "ACCESS_NOT_GRANTED", "INVALID_CREDENTIALS"}
+_INVESTMENT = {"investment", "brokerage"}  # brokerage is the older name
 _CHANGED_WHILE_READING = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"
 
 
@@ -31,12 +32,14 @@ def sync(connection: Connection, plaid: PlaidClient, today: date) -> None:
 
 
 def _accounts(connection: Connection, answer: dict, today: date) -> None:
+    """A bank can list its investment accounts too; each kind of connection keeps only its own, so none shows up twice."""
+    mine = [raw for raw in answer["accounts"] if (raw["type"] in _INVESTMENT) == (connection.kind == "investments")]
     chosen = {a.id: a.use_as for a in connection.accounts}
     connection.accounts = [
         convert.account(raw, connection.institution).model_copy(update={"use_as": chosen.get(raw["account_id"])})
-        for raw in answer["accounts"]
+        for raw in mine
     ]
-    now = [b for raw in answer["accounts"] if (b := convert.balance(raw, today))]
+    now = [b for raw in mine if (b := convert.balance(raw, today))]
     connection.balances = [b for b in connection.balances if b.date != today] + now
 
 
@@ -54,7 +57,8 @@ def _transactions(connection: Connection, plaid: PlaidClient) -> None:
     connection.transactions += [t for t in changed.values() if t is not None]
     connection.transactions.sort(key=lambda t: t.date)
     connection.cursor = cursor or connection.cursor
-    connection.history_ready = status == "HISTORICAL_UPDATE_COMPLETE"
+    # Plaid can say it is complete a few seconds before the older transactions arrive, so wait for a sync with nothing new.
+    connection.history_ready = connection.history_ready or (status == "HISTORICAL_UPDATE_COMPLETE" and not changed)
 
 
 def _changes(connection: Connection, plaid: PlaidClient):

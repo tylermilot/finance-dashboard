@@ -8,6 +8,8 @@ import { useDataSource } from '../context/dataSource'
 import { formatDate, formatMoney } from '../lib/format'
 
 const POLL_MS = 4000
+/** Between refreshes while Plaid is still fetching a new bank's older transactions. */
+const HISTORY_MS = 15000
 
 type Kind = LiveConnection['kind']
 
@@ -98,6 +100,13 @@ function Connected({ status }: { status: LiveStatus }) {
       window.clearTimeout(timer)
     }
   }, [waiting, reload])
+
+  const fetching = connections.some((c) => !c.history_ready && !c.error)
+  useEffect(() => {
+    if (!fetching || busy) return
+    const timer = window.setTimeout(() => void run(() => changeApi('POST', '/api/live/sync')), HISTORY_MS)
+    return () => window.clearTimeout(timer)
+  }, [fetching, busy, run])
 
   const signIn = (body: { kind: Kind } | { connection_id: string }) => {
     // Opened right on the click, or the browser would block it as a pop-up.
@@ -227,7 +236,7 @@ function ConnectionTable({ connection: c, status, busy, onSignIn, onDisconnect, 
       </div>
       <p className="muted small">
         {c.last_sync ? `Refreshed ${new Date(c.last_sync).toLocaleString()}. ` : 'Not refreshed yet. '}
-        {!c.history_ready && !c.error && 'Plaid is still fetching older transactions; refresh again in a few minutes.'}
+        {!c.history_ready && !c.error && 'Plaid is still fetching older transactions. This page keeps checking.'}
       </p>
     </>
   )

@@ -7,7 +7,7 @@ from app.live.file import Connection, LiveFile
 from app.live.plaid import PlaidError, load_keys
 from app.live.sync import sync
 from app.models import AccountType, HoldingKind
-from tests.live.fake_plaid import TODAY, FakePlaid, raw_transaction
+from tests.live.fake_plaid import TODAY, FakePlaid, raw_account, raw_transaction
 
 
 def connection(kind="bank", **extra) -> Connection:
@@ -17,7 +17,7 @@ def connection(kind="bank", **extra) -> Connection:
 def test_bank_sync_reads_accounts_balances_and_transactions():
     c = connection()
     sync(c, FakePlaid().client(), TODAY)
-    assert c.error is None and c.history_ready and c.last_sync
+    assert c.error is None and c.last_sync
     assert (c.accounts[0].type, c.accounts[0].mask) == (AccountType.CREDIT_CARD, "1111")
     assert (c.balances[0].balance, c.balances[0].credit_limit, c.balances[0].date) == (250.0, 5000.0, TODAY)
     assert [(t.id, t.amount) for t in c.transactions] == [("plaid-t1", -40.0), ("plaid-t2", -60.0)]
@@ -32,6 +32,17 @@ def test_next_sync_applies_changes_and_removals_and_keeps_choices():
     assert [(t.id, t.amount) for t in c.transactions] == [("plaid-t2", -65.0)]
     assert c.accounts[0].use_as == "new"
     assert len(c.balances) == 1  # one a day
+
+
+def test_history_is_ready_once_a_sync_brings_nothing_new():
+    plaid, c = FakePlaid(), connection()
+    ready = []
+    for more in (None, {"added": [raw_transaction(3, "2029-01-05", 5.0)]}, None, {"added": [raw_transaction(4, "2030-03-09", 5.0)]}):
+        if more:
+            plaid.pages.append(more)
+        sync(c, plaid.client(), TODAY)
+        ready.append(c.history_ready)
+    assert ready == [False, False, True, True]
 
 
 def test_pending_transactions_wait_until_they_post():
@@ -72,6 +83,23 @@ def test_investments_sync_reads_holdings_and_only_money_moved():
 ])
 def test_account_types(kind, subtype, want):
     assert convert.account_type(kind, subtype) is want
+
+
+def test_a_bank_connection_leaves_investment_accounts_to_the_other_kind():
+    plaid, c = FakePlaid(), connection()
+    plaid.accounts.append(raw_account("acc-ira", "investment", "roth", "2222", 1100.0))
+    sync(c, plaid.client(), TODAY)
+    assert [a.id for a in c.accounts] == ["acc-card"] and len(c.balances) == 1
+
+
+@pytest.mark.parametrize("security, want", [
+    ({"type": "cash", "ticker_symbol": "BTC", "is_cash_equivalent": True}, HoldingKind.CRYPTO),
+    ({"type": "mutual fund", "ticker_symbol": "SMPXX", "is_cash_equivalent": True}, HoldingKind.CASH),
+    ({"type": None, "ticker_symbol": None}, HoldingKind.OTHER),
+])
+def test_holding_kinds(security, want):
+    raw = {"account_id": "a", "quantity": 1, "institution_price": 5.0, "institution_value": 5.0, "cost_basis": None}
+    assert convert.holding(raw, security, TODAY).kind is want
 
 
 def test_plaid_hints_are_real_categories_and_the_closest_wins():
