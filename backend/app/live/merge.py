@@ -39,17 +39,30 @@ def covered_until(data: FinanceData) -> dict[str, date]:
     return out | closing
 
 
-def _without_repeats(new: list[Transaction], data: FinanceData) -> list[Transaction]:
-    """Drop live transactions already in the files of an account that has no closing balance.
+def _same_purchase(live: Transaction, listed: Transaction) -> bool:
+    return (live.account_id == listed.account_id and abs(live.amount - listed.amount) < 0.005
+            and timedelta(0) <= live.date - listed.date <= _POSTING)
 
-    Such an account is only covered up to its last purchase, and that one can post live a few days later.
+
+def _without_repeats(new: list[Transaction], covered: list[Transaction], data: FinanceData) -> list[Transaction]:
+    """Drop live transactions that are on a statement already, but are dated after it.
+
+    Live data can date a purchase a few days later than the statement does. So a purchase on the statement that is
+    missing from the live days it covers is looked for in the days after. covered: the live transactions of those days.
     """
     closed = {b.account_id for b in data.balances}
-    listed = [t for t in data.transactions if t.account_id not in closed]
+    since: dict[str, date] = {}
+    for t in covered:
+        since[t.account_id] = min(t.date, since.get(t.account_id, t.date))
+    # With a closing balance, only where live data goes back far enough to tell that a purchase is missing.
+    listed = [t for t in data.transactions if t.account_id not in closed or since.get(t.account_id, date.max) <= t.date]
+    for t in sorted(covered, key=lambda t: t.date):
+        same = next((s for s in listed if _same_purchase(t, s)), None)
+        if same:
+            listed.remove(same)
     out = []
     for t in new:
-        same = next((s for s in listed if s.account_id == t.account_id and abs(s.amount - t.amount) < 0.005
-                     and timedelta(0) <= t.date - s.date <= _POSTING), None)
+        same = next((s for s in listed if _same_purchase(t, s)), None)
         if same:
             listed.remove(same)
         else:
@@ -78,6 +91,7 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
         paid_until[p.account_id] = max(p.date, paid_until.get(p.account_id, p.date))
     accounts = list(data.accounts)
     extra = {"balances": [], "transactions": [], "holdings": [], "contributions": []}
+    covered = []
     for c in live.connections:
         if c.environment != "production":
             continue
@@ -96,7 +110,9 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
                 last = paid_until.get(name) or until.get(name) if field == "contributions" else until.get(name)
                 if name and (last is None or item.date > last):
                     items.append(item.model_copy(update={"account_id": name}))
-    extra["transactions"] = _without_repeats(extra["transactions"], data)
+                elif name and field == "transactions":
+                    covered.append(item.model_copy(update={"account_id": name}))
+    extra["transactions"] = _without_repeats(extra["transactions"], covered, data)
     if len(accounts) == len(data.accounts) and not any(extra.values()):
         return data
     # In date order, so the newest statement's names are the ones kept.
