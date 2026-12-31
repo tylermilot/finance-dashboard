@@ -9,7 +9,7 @@ from app.live.plaid import PlaidClient, PlaidError
 # How far back Plaid can go.
 HISTORY_DAYS = 730
 _PAGE = 500
-_LOGIN_ERRORS = {"ITEM_LOGIN_REQUIRED", "ACCESS_NOT_GRANTED", "INVALID_CREDENTIALS"}
+_LOGIN_ERRORS = {"ITEM_LOGIN_REQUIRED", "ACCESS_NOT_GRANTED", "INVALID_CREDENTIALS", "ADDITIONAL_CONSENT_REQUIRED"}
 _INVESTMENT = {"investment", "brokerage"}  # brokerage is the older name
 _CHANGED_WHILE_READING = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"
 
@@ -34,6 +34,7 @@ def sync(connection: Connection, plaid: PlaidClient, today: date) -> None:
 def _accounts(connection: Connection, answer: dict, today: date) -> None:
     """A bank can list its investment accounts too; each kind of connection keeps only its own, so none shows up twice."""
     mine = [raw for raw in answer["accounts"] if (raw["type"] in _INVESTMENT) == (connection.kind == "investments")]
+    connection.lists_investments = connection.kind == "bank" and len(mine) < len(answer["accounts"])
     chosen = {a.id: a.use_as for a in connection.accounts}
     connection.accounts = [
         convert.account(raw, connection.institution).model_copy(update={"use_as": chosen.get(raw["account_id"])})
@@ -83,25 +84,27 @@ def _holdings(connection: Connection, plaid: PlaidClient, today: date) -> None:
 
 
 def _money_moved(connection: Connection, plaid: PlaidClient, today: date) -> None:
-    found, seen = [], 0
+    rows = []
     while True:
         try:
             page = plaid.post("/investments/transactions/get", {
                 "access_token": connection.access_token, "end_date": today.isoformat(),
                 "start_date": (today - timedelta(days=HISTORY_DAYS)).isoformat(),
-                "options": {"count": _PAGE, "offset": seen},
+                "options": {"count": _PAGE, "offset": len(rows)},
             })
         except PlaidError as exc:
             if exc.code != "PRODUCT_NOT_READY":
                 raise
             connection.history_ready = False
             return
-        rows = page["investment_transactions"]
-        found += [t for raw in rows if (t := convert.money_moved(raw, connection.institution))]
-        seen += len(rows)
-        if not rows or seen >= page["total_investment_transactions"]:
+        rows += page["investment_transactions"]
+        if not page["investment_transactions"] or len(rows) >= page["total_investment_transactions"]:
             break
-    # Days older than Plaid still lists are kept.
-    ids = {t.id for t in found}
-    connection.transactions = sorted([t for t in connection.transactions if t.id not in ids] + found, key=lambda t: t.date)
+    moved = [t for raw in rows if (t := convert.money_moved(raw, connection.institution))]
+    paid_in = [c for raw in rows if (c := convert.plan_contribution(raw))]
+    # Older days Plaid no longer lists are kept.
+    first = min((date.fromisoformat(raw["date"]) for raw in rows), default=None)
+    if first:
+        connection.transactions = sorted([t for t in connection.transactions if t.date < first] + moved, key=lambda t: t.date)
+        connection.contributions = sorted([c for c in connection.contributions if c.date < first] + paid_in, key=lambda c: c.date)
     connection.history_ready = True

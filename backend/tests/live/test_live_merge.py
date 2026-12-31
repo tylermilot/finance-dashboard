@@ -6,7 +6,9 @@ from app.categorize.settings import CategorySettings, Rule
 from app.categorize.settings import save as save_rules
 from app.live.file import Connection, LiveAccount, LiveFile
 from app.live.merge import match_accounts, merge, set_categories
-from app.models import Account, AccountType, BalanceSnapshot, FinanceData, Transaction
+from app.models import (
+    Account, AccountType, BalanceSnapshot, ContributionBy, FinanceData, Holding, HoldingKind, RetirementContribution, Transaction,
+)
 
 CARD = AccountType.CREDIT_CARD
 
@@ -94,3 +96,28 @@ def test_live_transactions_follow_your_rules(isolated_data_dir):
     merged = set_categories(statements(), found, isolated_data_dir)
     assert {t.category for t in merged.transactions} == {"Take Home > Shopping"}
     assert [t.category for t in found.connections[0].transactions] == [None, None, "Take Home > Shopping"]
+
+
+def fund(account, day, symbol, name, quantity, kind=HoldingKind.FUND, income=0.0):
+    return Holding(account_id=account, date=date.fromisoformat(day), symbol=symbol, name=name, kind=kind, quantity=quantity,
+                   price=1.0, value=quantity, yearly_income=income)
+
+
+def test_live_holdings_keep_the_name_and_kind_the_statement_gave_them():
+    data, found = statements(), live("sample-cc-1111")
+    data.holdings = [fund("sample-cc-1111", "2030-02-28", "Smpl Idx X", "Sample Index", 10, income=5.0)]
+    found.connections[0].holdings = [fund("acc", "2030-03-10", "SMPL.IDX.X", "Vague", 12, HoldingKind.STOCK),
+                                     fund("acc", "2030-03-10", "OTHR", "Other", 1)]
+    new = [h for h in merge(data, found).holdings if h.date == date(2030, 3, 10)]
+    assert [(h.symbol, h.name, h.kind, h.quantity, h.yearly_income) for h in new] == [
+        ("Smpl Idx X", "Sample Index", HoldingKind.FUND, 12, 6.0), ("OTHR", "Other", HoldingKind.FUND, 1, 0.0)]
+
+
+def test_plan_contributions_start_after_the_last_one_on_file():
+    def paid(id, account, day):
+        return RetirementContribution(id=id, account_id=account, date=date.fromisoformat(day), by=ContributionBy.YOU, source="s", amount=5.0)
+
+    data, found = statements(), live("sample-cc-1111")
+    data.retirement_contributions = [paid("c1", "sample-cc-1111", "2030-02-10")]
+    found.connections[0].contributions = [paid("p1", "acc", "2030-02-10"), paid("p2", "acc", "2030-02-25")]
+    assert [c.id for c in merge(data, found).retirement_contributions] == ["c1", "p2"]

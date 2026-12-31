@@ -86,8 +86,13 @@ class FakePlaid:
 
     def investments_transactions_get(self, body):
         rows = [
-            {"investment_transaction_id": f"i{n}", "account_id": "acc-ira", "date": "2030-03-02", "amount": amount, "subtype": subtype}
-            for n, (amount, subtype) in enumerate([(-200.0, "contribution"), (150.0, "buy"), (-3.0, "dividend")])
+            {"investment_transaction_id": f"i{n}", "account_id": "acc-ira", "date": "2030-03-02", "amount": amount, "type": type,
+             "subtype": subtype, "name": name}
+            for n, (amount, type, subtype, name) in enumerate([
+                (-200.0, "cash", "contribution", "CONTRIBUTION"), (150.0, "buy", "buy", "SAMPLE ETF"),
+                (-3.0, "cash", "dividend", "SAMPLE ETF"), (50.0, "buy", "contribution", "SAMPLE FUND - contribution"),
+                (-0.5, "cash", "deposit", "SAMPLE FUND - realizedGainLoss"), (0.2, "cash", "withdrawal", "SAMPLE FUND - realizedGainLoss"),
+            ])
         ]
         offset = body["options"]["offset"]
         return {"investment_transactions": rows[offset : offset + 2], "total_investment_transactions": len(rows)}

@@ -108,7 +108,7 @@ function Connected({ status }: { status: LiveStatus }) {
     return () => window.clearTimeout(timer)
   }, [fetching, busy, run])
 
-  const signIn = (body: { kind: Kind } | { connection_id: string }) => {
+  const signIn = (body: { kind: Kind } | { connection_id: string; kind?: Kind }) => {
     // Opened right on the click, or the browser would block it as a pop-up.
     const tab = window.open('', '_blank')
     if (tab) tab.opener = null
@@ -165,7 +165,7 @@ function Connected({ status }: { status: LiveStatus }) {
       {connections.map((c) => (
         <ConnectionTable
           key={c.id} connection={c} status={status} busy={busy}
-          onSignIn={() => signIn({ connection_id: c.id })} onDisconnect={() => disconnect(c)}
+          onSignIn={(kind) => signIn({ connection_id: c.id, kind })} onDisconnect={() => disconnect(c)}
           onChoose={(account, use_as) =>
             run(() => changeApi('POST', `/api/live/connections/${encodeURIComponent(c.id)}/accounts/${encodeURIComponent(account.id)}`, { use_as }))
           }
@@ -179,7 +179,8 @@ interface ConnectionProps {
   connection: LiveConnection
   status: LiveStatus
   busy: boolean
-  onSignIn: () => void
+  /** kind: to allow reading that too. */
+  onSignIn: (kind?: Kind) => void
   onDisconnect: () => void
   onChoose: (account: LiveAccount, useAs: string) => void
 }
@@ -195,10 +196,16 @@ function ConnectionTable({ connection: c, status, busy, onSignIn, onDisconnect, 
       {c.error && (
         <p className="error">
           {c.error}.{' '}
-          {c.needs_login && <button type="button" className="link-button" disabled={busy} onClick={onSignIn}>Sign in again</button>}
+          {c.needs_login && <button type="button" className="link-button" disabled={busy} onClick={() => onSignIn()}>Sign in again</button>}
         </p>
       )}
-      <div className="table-scroll">
+      {c.accounts.length === 0 && c.lists_investments && (
+        <>
+          <p>This login has investment accounts, which need your permission. It uses no new login.</p>
+          <p><button type="button" className="button" disabled={busy} onClick={() => onSignIn('investments')}>Allow investments</button></p>
+        </>
+      )}
+      {c.accounts.length > 0 && <div className="table-scroll">
         <table className="spend-table">
           <thead>
             <tr>
@@ -233,7 +240,7 @@ function ConnectionTable({ connection: c, status, busy, onSignIn, onDisconnect, 
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
       <p className="muted small">
         {c.last_sync ? `Refreshed ${new Date(c.last_sync).toLocaleString()}. ` : 'Not refreshed yet. '}
         {!c.history_ready && !c.error && 'Plaid is still fetching older transactions. This page keeps checking.'}

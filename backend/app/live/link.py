@@ -21,15 +21,19 @@ _GIVEN_UP = timedelta(hours=1)
 _PRODUCT = {"bank": "transactions", "investments": "investments"}
 
 
-def start(live: LiveFile, plaid: PlaidClient, kind: Kind, again: Connection | None = None) -> tuple[PendingLink, str]:
-    """again: a connected bank that wants a new sign-in; that uses up no login."""
+def start(live: LiveFile, plaid: PlaidClient, kind: Kind | None = None, again: Connection | None = None) -> tuple[PendingLink, str]:
+    """again: a connected bank to sign in to once more, which uses up no login. With another kind, it also asks
+    your permission to read that kind, and the connection becomes that kind.
+    """
+    kind = kind or (again.kind if again else "bank")
     body = {
         "client_name": "Finance Dashboard", "language": "en", "country_codes": ["US"],
         "user": {"client_user_id": "me"}, "hosted_link": {},
     }
     if again:
-        kind = again.kind
         body["access_token"] = again.access_token
+        if kind == "investments" and not again.holdings:  # not allowed yet
+            body["additional_consented_products"] = [_PRODUCT[kind]]
     else:
         body["products"] = [_PRODUCT[kind]]
         if kind == "bank":
@@ -52,15 +56,21 @@ def finish(live: LiveFile, plaid: PlaidClient, pending: PendingLink) -> tuple[St
             raise
         sessions = []
     results = [r for s in sessions for r in (s.get("results") or {}).get("item_add_results") or []]
-    if results:
+    if results and not pending.connection_id:
         connected = [_connect(live, plaid, pending.kind, r) for r in results]
         live.pending.remove(pending)  # last, so a failed exchange is tried again
         return "done", connected
     finished = [s for s in sessions if s.get("finished_at")]
-    if finished:
+    # Signing in again can list a result too, for the same login; the token we have still works.
+    if results or finished:
         live.pending.remove(pending)
-        if pending.connection_id and not finished[-1].get("exit"):
-            return "done", [c for c in live.connections if c.id == pending.connection_id]
+        if pending.connection_id and (results or not finished[-1].get("exit")):
+            again = [c for c in live.connections if c.id == pending.connection_id]
+            for c in again:
+                if c.kind != pending.kind:
+                    c.kind, c.cursor, c.history_ready = pending.kind, None, False
+                    c.transactions = []
+            return "done", again
         return "cancelled", []
     if datetime.now(UTC) - pending.created > _GIVEN_UP:
         live.pending.remove(pending)
@@ -74,6 +84,10 @@ def _connect(live: LiveFile, plaid: PlaidClient, kind: Kind, result: dict) -> Co
         id=answer["item_id"], access_token=answer["access_token"], kind=kind, environment=plaid.environment,
         institution=(result.get("institution") or {}).get("name") or "Bank",
     )
+    # The same login connected twice: keep one, with the choices made for its accounts.
+    for old in [c for c in live.connections if c.id == connection.id]:
+        connection.accounts = connection.accounts or old.accounts
+        live.connections.remove(old)
     live.connections.append(connection)
     if plaid.environment == "production":
         live.logins_used += 1

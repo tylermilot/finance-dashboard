@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.live.plaid import Environment
-from app.models import Account, BalanceSnapshot, Holding, Transaction
+from app.models import Account, BalanceSnapshot, Holding, RetirementContribution, Transaction
 
 FILENAME = "live.json"
 
@@ -48,10 +48,14 @@ class Connection(BaseModel):
     last_sync: datetime | None = None
     error: str | None = None
     needs_login: bool = False
+    # A bank connection whose login also lists investment accounts, which it can't read as they are.
+    lists_investments: bool = False
     accounts: list[LiveAccount] = []
     transactions: list[Transaction] = []
     balances: list[BalanceSnapshot] = []
     holdings: list[Holding] = []
+    # Paid into a workplace plan.
+    contributions: list[RetirementContribution] = []
 
 
 class PendingLink(BaseModel):

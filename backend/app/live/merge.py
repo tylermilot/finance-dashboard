@@ -12,7 +12,7 @@ from pathlib import Path
 from app import categorize, store
 from app.live import file
 from app.live.file import NEW, SKIP, Connection, LiveAccount, LiveFile
-from app.models import Account, AccountType, FinanceData, Transaction
+from app.models import Account, AccountType, FinanceData, Holding, Transaction
 
 # A purchase can post this long after the day a statement gives it.
 _POSTING = timedelta(days=6)
@@ -57,10 +57,27 @@ def _without_repeats(new: list[Transaction], data: FinanceData) -> list[Transact
     return out
 
 
+def _plain(symbol: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", symbol.upper())
+
+
+def _as_on_statement(h: Holding, statement: dict[tuple[str, str], Holding]) -> Holding:
+    """Statements name a fund better, and one name keeps its graph in one piece."""
+    known = statement.get((h.account_id, _plain(h.symbol)))
+    if known is None:
+        return h
+    income = known.yearly_income / known.quantity * h.quantity if known.quantity else 0.0
+    return h.model_copy(update={"symbol": known.symbol, "name": known.name, "kind": known.kind, "yearly_income": round(income, 2)})
+
+
 def merge(data: FinanceData, live: LiveFile) -> FinanceData:
     ids = {a.id: a for a in data.accounts}
     until = covered_until(data)
-    accounts, extra = list(data.accounts), {"balances": [], "transactions": [], "holdings": []}
+    paid_until: dict[str, date] = {}
+    for p in data.retirement_contributions:
+        paid_until[p.account_id] = max(p.date, paid_until.get(p.account_id, p.date))
+    accounts = list(data.accounts)
+    extra = {"balances": [], "transactions": [], "holdings": [], "contributions": []}
     for c in live.connections:
         if c.environment != "production":
             continue
@@ -75,16 +92,22 @@ def merge(data: FinanceData, live: LiveFile) -> FinanceData:
         for field, items in extra.items():
             for item in getattr(c, field):
                 name = target.get(item.account_id)
-                if name and (name not in until or item.date > until[name]):
+                # A plan's contributions come from its own export, not from the statements with its balance.
+                last = paid_until.get(name) or until.get(name) if field == "contributions" else until.get(name)
+                if name and (last is None or item.date > last):
                     items.append(item.model_copy(update={"account_id": name}))
     extra["transactions"] = _without_repeats(extra["transactions"], data)
     if len(accounts) == len(data.accounts) and not any(extra.values()):
         return data
+    # In date order, so the newest statement's names are the ones kept.
+    statement = {(h.account_id, _plain(h.symbol)): h for h in sorted(data.holdings, key=lambda h: h.date)}
+    extra["holdings"] = [_as_on_statement(h, statement) for h in extra["holdings"]]
     return data.model_copy(update={
         "accounts": accounts,
         "balances": sorted(data.balances + extra["balances"], key=lambda b: (b.account_id, b.date)),
         "transactions": sorted(data.transactions + extra["transactions"], key=lambda t: (t.date, t.account_id)),
         "holdings": sorted(data.holdings + extra["holdings"], key=lambda h: (h.account_id, h.date)),
+        "retirement_contributions": sorted(data.retirement_contributions + extra["contributions"], key=lambda c: c.date),
     })
 
 

@@ -4,10 +4,13 @@ Plaid's amounts are positive when money leaves the account; ours are negative. T
 pending are left out: their amount can change, and they come back under a new id once posted.
 """
 
+import re
 from datetime import date
 
 from app.live.file import LiveAccount
-from app.models import AccountType, BalanceSnapshot, Holding, HoldingKind, Transaction
+from app.models import (
+    AccountType, BalanceSnapshot, ContributionBy, Holding, HoldingKind, RetirementContribution, Transaction,
+)
 
 ID_PREFIX = "plaid-"
 
@@ -23,6 +26,7 @@ _KINDS = {
 }
 # Investment activity that is money moving in or out; trades, dividends and fees are not.
 _MOVES = {"contribution", "deposit", "withdrawal", "distribution"}
+_GAIN = re.compile(r"gain|loss", re.I)
 
 
 def account_type(kind: str, subtype: str | None) -> AccountType:
@@ -39,8 +43,10 @@ def account_type(kind: str, subtype: str | None) -> AccountType:
 
 
 def account(raw: dict, institution: str) -> LiveAccount:
+    # Brokers' official names can be as vague as "Investment".
+    name = raw["name"] if raw["type"] == "investment" else raw.get("official_name") or raw["name"]
     return LiveAccount(
-        id=raw["account_id"], name=raw.get("official_name") or raw["name"], institution=institution,
+        id=raw["account_id"], name=name, institution=institution,
         type=account_type(raw["type"], raw.get("subtype")), mask=raw.get("mask"),
     )
 
@@ -66,13 +72,29 @@ def transaction(raw: dict) -> Transaction | None:
 
 
 def money_moved(raw: dict, institution: str) -> Transaction | None:
-    """A deposit into or withdrawal from an investment account; None for anything else."""
+    """A deposit into or withdrawal from an investment account; None for anything else.
+
+    Brokers also file gains and losses under deposit and withdrawal, so those are told apart by name.
+    """
     subtype = raw.get("subtype") or ""
-    if subtype not in _MOVES:
+    if raw["type"] not in ("cash", "transfer") or subtype not in _MOVES or _GAIN.search(raw.get("name") or ""):
         return None
     return Transaction(
         id=ID_PREFIX + raw["investment_transaction_id"], account_id=raw["account_id"], date=raw["date"],
         description=f"{institution} {subtype}", amount=round(-raw["amount"], 2) + 0.0,
+    )
+
+
+def plan_contribution(raw: dict) -> RetirementContribution | None:
+    """Money a workplace plan put straight into a fund, which is listed as a purchase of it.
+
+    Plaid doesn't say who paid it, so it counts as yours until the plan's own export says otherwise.
+    """
+    if raw["type"] != "buy" or raw.get("subtype") != "contribution":
+        return None
+    return RetirementContribution(
+        id=ID_PREFIX + raw["investment_transaction_id"], account_id=raw["account_id"], date=raw["date"],
+        by=ContributionBy.YOU, source="contribution", amount=round(abs(raw["amount"]), 2),
     )
 
 

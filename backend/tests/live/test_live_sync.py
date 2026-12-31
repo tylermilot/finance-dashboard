@@ -74,6 +74,9 @@ def test_investments_sync_reads_holdings_and_only_money_moved():
     assert [(h.symbol, h.kind, h.value, h.cost) for h in c.holdings] == [
         ("SMPL", HoldingKind.ETF, 1000.0, 800.0), ("Sample Cash", HoldingKind.CASH, 100.0, None)]
     assert [(t.description, t.amount) for t in c.transactions] == [("Sample Bank contribution", 200.0)]
+    assert [p.amount for p in c.contributions] == [50.0]
+    sync(c, FakePlaid().client(), TODAY)
+    assert (len(c.transactions), len(c.contributions)) == (1, 1)
 
 
 @pytest.mark.parametrize("kind, subtype, want", [
