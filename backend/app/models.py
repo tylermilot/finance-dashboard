@@ -39,6 +39,8 @@ class BalanceSnapshot(BaseModel):
     account_id: str
     date: date
     balance: float
+    # A credit card's limit, when its statement prints one.
+    credit_limit: float | None = None
 
 
 class Transaction(BaseModel):

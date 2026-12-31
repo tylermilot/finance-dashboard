@@ -222,3 +222,73 @@ export interface AccountHoldings {
 export interface Holdings {
   accounts: AccountHoldings[]
 }
+
+export interface CardStatus {
+  id: string
+  name: string
+  institution: string
+  last_used: string | null
+  last_purchase: string | null
+  last_amount: number | null
+  days_since: number | null
+  /** A year after the last purchase. */
+  use_by: string | null
+  days_left: number | null
+  level: 'ok' | 'soon' | 'urgent' | 'overdue' | 'unknown'
+  /** The newest statement loaded; later purchases can't be seen. */
+  known_until: string | null
+  balance: number | null
+  limit: number | null
+  since: string | null
+  since_known: boolean
+}
+
+export interface CreditFactor {
+  name: string
+  /** Percent of a FICO score. */
+  weight: number
+  rating: 'good' | 'okay' | 'improve' | 'unknown'
+  finding: string
+  action: string
+}
+
+export interface Credit {
+  score: {
+    date: string
+    score: number
+    model: string
+    source: string | null
+    band: string
+    change: number | null
+  } | null
+  /** Over the cards whose statements print a limit. */
+  used: number
+  limit: number
+  cards: CardStatus[]
+  factors: CreditFactor[]
+}
+
+export interface Loan {
+  id: string
+  name: string
+  lender: string
+  /** unknown: payments were found, but no balance has been typed in. */
+  state: 'open' | 'paid_off' | 'unknown'
+  balance: number | null
+  as_of: string | null
+  original: number | null
+  rate: number | null
+  payment: number | null
+  paid: number
+  payments: number
+  last_payment: string | null
+  payoff: string | null
+  interest_left: number | null
+}
+
+export interface Loans {
+  total: number
+  monthly: number
+  loans: Loan[]
+  found: { description: string; paid: number; payments: number; last: string }[]
+}

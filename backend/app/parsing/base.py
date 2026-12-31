@@ -1,4 +1,5 @@
 import hashlib
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -38,6 +39,16 @@ def transaction_id(account_id: str, day: date, description: str, amount: float, 
     """Stable id so re-running ingest gives the same ids (needed to keep manual categories)."""
     raw = f"{account_id}|{day.isoformat()}|{description}|{amount:.2f}|{seq}"
     return hashlib.sha1(raw.encode()).hexdigest()[:16]
+
+
+# "Credit Limit $8,000", "Credit Access Line $8,000"; not the cash advance limit or what is left of it.
+_CREDIT_LIMIT = re.compile(r"(?<!Advance )(?<!Available )Credit ?(?:Limit|Access Line)\s*\$ ?([\d,]+(?:\.\d\d)?)", re.I)
+
+
+def credit_limit(text: str) -> float | None:
+    """The card's limit as printed on its statement, or None."""
+    m = _CREDIT_LIMIT.search(text)
+    return parse_money(m[1]) or None if m else None
 
 
 def parse_money(token: str) -> float:
